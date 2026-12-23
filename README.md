@@ -1,31 +1,90 @@
+# Research Paper RAG Assistant
+This project is a multi-agent RAG system that answers questions about three research papers. A Router agent sends each question to a specialist agent, which searches the papers and answers with page references. I compared two frameworks, LangGraph and Swarm, and also a simpler local version with Llama 3.2.
+
 # How to execute the scripts (e.g., command line parameters)
 
-Run all commands from this folder. Install the packages first:
+These steps are for Windows PowerShell. On macOS or Linux, use `venv/bin/python` instead of `.\venv\Scripts\python`, and `/` instead of `\` in paths.
+
+## 1. Install the tools
+
+- **Python 3**: https://www.python.org/downloads/ (tested with Python 3.13)
+- **Git**: https://git-scm.com/downloads (also needed to install the Swarm package)
+- **Ollama**: https://ollama.com (only for the local Llama 3.2 version)
+
+## 2. Get the project
+
+```powershell
+git clone https://github.com/prakashkarkee/research-paper-rag-assistant.git
+cd research-paper-rag-assistant
+```
+
+If you have the project as a zip, unpack it and open PowerShell in the folder that contains `README.md`. Run all the commands below from that folder.
+
+## 3. Create an environment and install the packages
+
+```powershell
+python -m venv venv
+.\venv\Scripts\python -m pip install -r requirements.txt
+```
+
+This creates a `venv` folder that keeps the packages separate from the rest of your computer. The installation can take several minutes. One `venv` and one `requirements.txt` cover all three versions (LangGraph, Swarm and local Llama), so do this only once.
+
+**Always start the scripts with `.\venv\Scripts\python`, not just `python`.** Plain `python` uses the computer's main Python, which may not have the packages. If your `venv` folder is somewhere else, change the path to match. For example, if it is two folders up, use `..\..\venv\Scripts\python`.
+
+## 4. Prepare the paper index
+
+The chatbots need the `faiss_index` folder. The project zip includes it, but the Git repository does not. If it is missing:
+
+1. Create a folder named `pdf`.
+2. Download the three papers into it, using the file names listed under "File names" below.
+3. Build the index:
+
+   ```powershell
+   .\venv\Scripts\python indexer.py
+   ```
+
+Leave the `--chunk_size` (600) and `--chunk_overlap` (100) options at their defaults: the script does not convert typed values to numbers.
+
+## 5. Add an OpenRouter API key
+
+This is only needed for the LangGraph and Swarm versions. Create a key at https://openrouter.ai/keys, then create a file named `.env` in the project folder with this line:
 
 ```
-pip install langchain langchain-community langchain-huggingface langchain-openai langchain-text-splitters langgraph langgraph-swarm faiss-cpu sentence-transformers pypdf python-dotenv openai
-pip install git+https://github.com/openai/swarm.git
+OPENROUTER_API_KEY=your-key-here
 ```
 
-The second line is only needed for `query-swarm.py`. Do not use `pip install swarm`, which is a different package.
+The LangGraph and Swarm versions share this one file. The local version does not use it. Replace `your-key-here` with your key. Never share or commit this file.
 
-| Script | Command | Needs |
+## 6. Run a chatbot
+
+| Version | Command | Needs |
 |---|---|---|
-| Multi-agent chatbot (LangGraph) | `python run_openrouter.py query-langchain.py [--index_dir faiss_index]` | OpenRouter API key in `.env` |
-| Multi-agent chatbot (Swarm) | `python run_openrouter.py query-swarm.py [--index_dir faiss_index]` | OpenRouter API key in `.env` |
-| Rebuild the index | `python indexer.py [--pdf_dir pdf] [--index_dir faiss_index]` | PDFs in the `pdf` folder (it is empty in the zip) |
+| LangGraph, GPT-4.1 mini | `.\venv\Scripts\python run_openrouter.py query-langchain.py` | API key in `.env` |
+| Swarm, GPT-4.1 mini | `.\venv\Scripts\python run_openrouter.py query-swarm.py` | API key in `.env` |
+| Local Llama 3.2 | `.\venv\Scripts\python local-llama\ask_local.py` | Ollama running (see the appendix) |
 
-`run_openrouter.py` runs the original scripts unchanged, with two adjustments: it limits each reply to 2,000 tokens, so it works with a small OpenRouter balance, and it lets the Router choose only one specialist at a time (see the known bugs below). With enough credit, the scripts can also be run directly, for example `python query-swarm.py`.
+Wait for `Ready. Ask questions`, then type a question after the `>` and press Enter. Press Ctrl+C to quit. The first run also downloads the embedding model (about 420 MB).
 
-To run without an API key, see the appendix on Llama 3.2.
+`run_openrouter.py` runs the original scripts unchanged, with two adjustments: it limits each reply to 2,000 tokens, so it works with a small OpenRouter balance, and it lets the LangGraph Router choose only one specialist at a time (see the known bugs below). With enough credit, the scripts can also be run directly, for example `.\venv\Scripts\python query-swarm.py`.
 
-The chatbots need the `faiss_index` folder. The project zip includes it already built, so `indexer.py` is only needed to change the papers. The Git repository does not include it: after cloning, put the three PDFs listed below in a `pdf` folder and run `indexer.py` first. Leave its `--chunk_size` (600) and `--chunk_overlap` (100) options at their defaults: the script does not convert typed values to numbers.
+The two OpenRouter scripts also accept `--index_dir` to use a different index folder. `indexer.py` accepts `--pdf_dir` and `--index_dir`.
+
+## Common problems
+
+| Message | What to do |
+|---|---|
+| `.\venv\Scripts\python` is not recognized | You are in the wrong folder, or step 3 was not done. Go to the folder that contains `README.md`. |
+| `ModuleNotFoundError` | Start the script with `.\venv\Scripts\python`, not `python`. |
+| `The filename or extension is too long` | Windows cannot load packages from a very long folder path. Move the project to a short path such as `C:\projects\rag`, delete `venv`, and repeat step 3. |
+| `OPENROUTER_API_KEY is not set` | Do step 5. |
+| Error 402 (more credits) | Use `run_openrouter.py`, or add credit at OpenRouter. |
+| Connection error in the local version | Start the Ollama app. |
 
 # File names
 
-1. `2210.03629v3.pdf`: ReAct: Synergizing Reasoning and Acting in Language Models
-2. `2504.08066v1.pdf`: The AI Scientist-v2: Workshop-Level Automated Scientific Discovery via Agentic Tree Search
-3. `2510.08009v1.pdf`: Language Models Do Not Embed Numbers Continuously
+1. `2210.03629v3.pdf`: ReAct: Synergizing Reasoning and Acting in Language Models (https://arxiv.org/pdf/2210.03629v3)
+2. `2504.08066v1.pdf`: The AI Scientist-v2: Workshop-Level Automated Scientific Discovery via Agentic Tree Search (https://arxiv.org/pdf/2504.08066v1)
+3. `2510.08009v1.pdf`: Language Models Do Not Embed Numbers Continuously (https://arxiv.org/pdf/2510.08009v1)
 
 # Questions
 
@@ -41,7 +100,9 @@ The chatbots need the `faiss_index` folder. The project zip includes it already 
 
 # Answers
 
-These are the exact answers from `query-langchain.py` with GPT-4.1 mini, run through `run_openrouter.py`. The name in brackets is the specialist the Router chose. Each "Check" note compares the answer with the text of the paper. Page numbers start at 0, so p.2 is the third page of the PDF.
+Both multi-agent versions answered all nine questions with GPT-4.1 mini, run through `run_openrouter.py`. The answers are copied exactly. The name in brackets is the specialist the Router chose. Each "Check" note compares the answer with the text of the paper. Page numbers start at 0, so p.2 is the third page of the PDF.
+
+## LangGraph version (`query-langchain.py`)
 
 1. **[General Synthesizer]**
 
@@ -224,14 +285,197 @@ These are the exact answers from `query-langchain.py` with GPT-4.1 mini, run thr
 
    **Check:** Correct that quality drops as decimal precision increases, that the sign of the number matters, and that the paper suggests rounding. It gives no figures.
 
+## Swarm version (`query-swarm.py`)
+
+1. **[General Synthesizer]**
+
+   > ReAct is a framework designed to combine reasoning and acting in a sequential decision-making process. It augments an agent's action space to include both physical actions and language-based thoughts or reasoning traces. This expanded action space allows the agent to interleave reasoning steps (thoughts) with acting steps in a cohesive manner.
+   >
+   > Specifically, ReAct treats reasoning as language-based actions that do not alter the external environment but instead generate useful information to support future actions. Each thought updates the agent's context by adding the new reasoning step, helping decompose task goals, create action plans, and track the environment state. This approach enables the agent to alternate between thinking about the problem and taking actions based on those thoughts.
+   >
+   > ReAct has shown several benefits:
+   > - It leads to problem-solving trajectories that are more grounded and fact-driven, improving trustworthiness by leveraging external knowledge sources.
+   > - It allows humans to inspect and edit the reasoning steps ("thought edits"), enabling human-aligned and controllable AI behavior that can be corrected on the fly.
+   > - It contains mechanisms to handle reasoning errors, such as repetitive loops in thought generation.
+   > - It achieves better performance compared to prior purely acting methods by effectively bridging reasoning and action, for example, improving success rates on tasks like Webshop by 10%.
+   >
+   > However, the structural constraint of interleaving reasoning and acting can reduce flexibility and increase some reasoning errors compared to other methods solely focused on reasoning. Also, successful knowledge retrieval is critical for effective reasoning in ReAct.
+   >
+   > Overall, ReAct represents a hybrid approach where reasoning (generating language thoughts) and acting (taking environment-affecting actions) are combined in a unified framework to support more grounded, interpretable, and controllable agent behavior (source: 2210.03629v3.pdf pp. 2-5, 7, 13-14).
+
+   **Check:** Correct. The 10% improvement on WebShop is the paper's figure for ReAct against imitation and reinforcement learning methods.
+
+2. **[Methods Analyst]**
+
+   > ReAct is evaluated on the following benchmarks:
+   >
+   > 1. HotpotQA - A multi-hop question answering benchmark used to test knowledge-intensive reasoning tasks.
+   > 2. FEVER - A fact verification benchmark.
+   > 3. ALFWorld - An interactive environment benchmark.
+   > 4. Webshop - Another interactive environment benchmark involving human-annotated trajectories and imitation + reinforcement learning.
+   >
+   > In these evaluations, ReAct shows improved performance over baselines like CoT (Chain-of-Thought prompting) and Act (an acting-only prompt). For example, on ALFWorld, ReAct achieves an average success rate of 71%. On Webshop, ReAct outperforms previous methods, with a success rate of 40.0 compared to 30.1 for Act (p.4,7 pdf/2210.03629v3.pdf).
+   >
+   > Additionally, combinations of ReAct with CoT-SC (Self-consistency Chain-of-Thought) methods are tested on HotpotQA and FEVER, showing that hybrid prompting methods leveraging ReAct lead to better performance than CoT-SC alone (p.4-5 pdf/2210.03629v3.pdf).
+
+   **Check:** Correct. All four benchmarks are named, and the ALFWorld (71%) and WebShop (40.0 vs. 30.1) success rates match the paper.
+
+3. **[General Synthesizer]**
+
+   > ReAct and chain-of-thought (CoT) reasoning differ notably in how they handle hallucination during reasoning tasks.
+   >
+   > ReAct augments the agent's action space to interleave language thoughts with actions that interact with an external environment or knowledge base. This interaction provides grounding for the reasoning process and enables the agent to update its beliefs based on external feedback, aiming to overcome hallucination and error propagation issues that CoT faces. CoT, in contrast, relies solely on internal reasoning chains without external grounding, making it more vulnerable to hallucinated facts or reasoning.
+   >
+   > Empirical analysis on the HotpotQA dataset shows that hallucination is a much larger problem for chain-of-thought: hallucinated reasoning traces or facts accounted for 14% false positives in CoT's successes and a major 56% failure mode. By comparison, ReAct had only 6% hallucination-related false positives and no hallucination failure cases. ReAct's failures were more often due to reasoning errors or non-informative search results rather than hallucination. However, ReAct can suffer from repetitive reasoning loops and depends heavily on retrieving informative external knowledge (p.2, p.5).
+   >
+   > An example in ALFWorld demonstrates how ReAct's hallucinating thought caused failure, which could be corrected by human intervention, illustrating the interpretability advantage and residual hallucination challenge in ReAct (p.14).
+   >
+   > In summary, ReAct substantially reduces hallucination compared to chain-of-thought reasoning by grounding thoughts in interactive external knowledge access and observations, but it still faces some challenges such as reasoning loops and search quality dependency. Chain-of-thought is more prone to hallucinated facts and error propagation due to lack of external grounding (p.0, p.2, p.5, p.14).
+   >
+   > Reference: "ReAct: Synergizing Reasoning and Acting in Language Models" (pdf/2210.03629v3.pdf)
+
+   **Check:** Correct. The numbers match the paper, and it also mentions a failed ALFWorld example caused by a hallucinated thought.
+
+4. **[General Synthesizer]**
+
+   > The AI Scientist-v2 is a significantly improved version of The AI Scientist-v1 with several key advancements that enhance its autonomy and scientific discovery capabilities. The major differences and improvements are:
+   >
+   > 1. Autonomy and Template Dependency:
+   > - The AI Scientist-v1 heavily relied on human-authored code templates that required manual effort to create for each new research topic, which limited its autonomy and out-of-the-box deployability.
+   > - The AI Scientist-v2 entirely eliminates this dependency on human-provided code templates. This makes it much more autonomous and capable of operating without human intervention for code generation (p.0, 2).
+   >
+   > 2. Research Idea Generation:
+   > - The AI Scientist-v1 proposed research ideas mostly as incremental modifications or extensions based on an existing codebase.
+   > - The AI Scientist-v2 adopts a higher-level, more open-ended approach to idea generation, akin to how a human researcher formulates new hypotheses and experimental designs. It integrates literature review tools to assess novelty and relevance while generating ideas, thus grounding its research in the existing scientific context from the start (p.3).
+   >
+   > 3. Experimentation Approach:
+   > - The AI Scientist-v1 followed a strictly linear and shallow experimentation process, preventing deeper exploration of scientific hypotheses.
+   > - The AI Scientist-v2 introduced a structured agentic tree search, which allows parallel execution of experiments and a more thorough exploration of the research space (p.0, 3).
+   >
+   > 4. Use of Visual Language Models (VLM):
+   > - The AI Scientist-v2 incorporates enhanced VLM integration to provide experimental feedback and assist manuscript review, a feature absent in the v1 version (p.1).
+   >
+   > 5. Scientific Manuscript Production and Evaluation:
+   > - The AI Scientist-v1 was capable of generating code, running experiments, visualizing outcomes, and producing manuscripts, but results were not submitted for peer review.
+   > - The AI Scientist-v2 produces manuscripts evaluated through formal peer review, achieving workshop-level acceptance though it does not yet consistently meet top-tier conference standards (p.12).
+   >
+   > In summary, The AI Scientist-v2 advances autonomy, idea generation sophistication, experimental depth via agentic tree search, and integration of literature and VLMs compared to the more manually dependent, linear, and less autonomous v1 system (p.0-3,12). It marks a substantial step forward in automated scientific discovery frameworks (p.0).
+
+   **Check:** Correct. It also explains the change in idea generation: v1 mostly proposed small changes to existing code.
+
+5. **[Methods Analyst]**
+
+   > Here is how The AI Scientist-v2 uses agentic tree search in its experiments:
+   >
+   > Data:
+   > - The focus is on scientific experimentation workflows rather than conventional datasets.
+   > - Experiments proceed through stages: preliminary investigation, hyperparameter tuning, research agenda execution, and ablation studies.
+   >
+   > Model:
+   > - The system is an agent-based framework leveraging Large Language Models (LLMs) and Vision Language Models (VLMs) for feedback.
+   > - It incorporates multiple agents managing different experimental stages with roles in debugging, refinement, and replication.
+   >
+   > Training:
+   > - Not traditional machine learning training but iterative experimental code refinement.
+   > - Initial experiments run in parallel from root nodes; error traces, performance metrics, and feedback guide subsequent nodes.
+   > - Tree search is parallelized, allowing multiple nodes (representing experiment variations) to be expanded simultaneously, improving exploration flexibility compared to the linear approach in AI Scientist-v1.
+   >
+   > Evaluation:
+   > - Experiments produce multiple outputs including code execution status (buggy/non-buggy), runtime, performance metrics, visualization results, and feedback from LLMs and VLMs.
+   > - The system selects nodes to expand based on these results, supporting refinement, debugging, aggregation, and replication.
+   > - Statistical measures such as means and standard deviations are reported for figures and results.
+   >
+   > Overall, The AI Scientist-v2's agentic tree search manages the experimental workflow as a dynamic tree where nodes correspond to different experiments or experiment modifications, enabling parallel exploration and systematic scientific discovery (p.4-6, 22, 27).
+   >
+   > If you want, I can provide a more detailed breakdown of each stage or the technical architecture.
+
+   **Check:** Correct, and it names the four stages. As with the LangGraph version, the Data/Model/Training/Evaluation headings do not fit this question well.
+
+6. **[General Synthesizer]**
+
+   > When manuscripts generated by The AI Scientist-v2 were submitted to an ICLR 2025 workshop titled "I Can’t Believe It’s Not Better" (ICBINB), a few key outcomes and procedural details emerged:
+   >
+   > 1. Submission and Review:
+   > - Three fully automated manuscripts produced by The AI Scientist-v2 were submitted to the workshop's peer-review process.
+   > - Reviewers were informed that some submissions might be AI-generated and given an option to opt out.
+   > - One of the three manuscripts received sufficiently high reviewer scores (average 6.33/10) to surpass the workshop’s acceptance threshold.
+   > - The other two submissions received lower scores and were not accepted.
+   >
+   > 2. Post-Review Handling:
+   > - Prior to submission, arrangements were made with ICLR leadership and workshop organizers that any accepted AI-generated papers would be withdrawn after the review process. This was to avoid setting an early precedent for purely AI-generated research entering the official scientific record without community consensus.
+   > - Consequently, the accepted AI-generated paper was withdrawn post-review.
+   >
+   > 3. Context and Significance:
+   > - Acceptance was at a workshop level rather than the main conference track. Workshop acceptance rates are generally higher (60-80%) compared to main conference rates (20-30%) at venues like ICLR.
+   > - The AI Scientist-v2 does not yet consistently meet the rigorous standards of top-tier conference publications or even workshop-level consistently.
+   > - The experiment and its full data/code were open-sourced to encourage further exploration of AI's role in scientific research.
+   > - The process had full transparency and coordination with ICLR leadership, workshop organizers, and institutional IRB approval.
+   >
+   > 4. Limitations and Ethical Considerations:
+   > - The AI Scientist-v2 still faces limitations such as generating genuinely novel, high-impact scientific inquiries.
+   > - Responsible oversight and broader community discussion are emphasized as essential before AI-generated research is formally integrated into scientific records.
+   > - One reviewer commented on not understanding central parts of the paper, highlighting challenges in AI-generated scientific communication.
+   >
+   > In summary, this controlled experiment demonstrated that AI-generated work like that from The AI Scientist-v2 can achieve acceptance at competitive workshop levels within ICLR peer review, albeit with oversight and post-acceptance withdrawal to allow time for community deliberation on the role of fully AI-authored research (source: 2504.08066v1.pdf pp. 1,7-9,12-13).
+
+   **Check:** Mostly correct, and it correctly says reviewers were told beforehand. One point is misread: no reviewer commented on not understanding the paper. The paper quotes a low-confidence rating whose standard wording says the reviewer may not have understood central parts.
+
+7. **[Methods Analyst]**
+
+   > Language models do not embed numbers continuously. The study "Language Models Do Not Embed Numbers Continuously" shows that although language model embeddings can be used to reconstruct the original numeric values with high fidelity (R² ≥ 0.95), the principal components in the embedding space only explain a minor share of the variation. This implies that numeric spaces are not represented continuously but rather with significant noise and non-continuous structure. They also found that while the first principal component correlates meaningfully with numerical ordering (ordinal structure), the overall embedding structure does not form a continuous numeric representation (p.0-1, 5).
+   >
+   > In summary, language models represent numeric values in a noisy, non-continuous way rather than as continuous embeddings. This challenges the idea of smooth numeric embeddings in these models.
+
+   **Check:** Correct. Short, but it covers both sides: good reconstruction (R² ≥ 0.95), but little of the variation explained by the principal components.
+
+8. **[Methods Analyst]**
+
+   > The documents discuss testing of several embedding models for numerical embeddings, but they do not provide a detailed list of all models tested specifically for numerical embeddings. The analysis highlights general findings about embedding models, particularly large language model (LLM) embeddings, with respect to numerical information:
+   >
+   > - Embedding models encode numerical information with a trade-off: while the primary component of variation in embeddings correlates with numerical values, much of the embedding space encodes unrelated variation or noise.
+   > - Numerical precision and sign of numbers impact embedding quality significantly.
+   > - The principal components of embeddings somewhat reflect number magnitude and ordinal structure of numbers.
+   > - Current embedding models may struggle with high precision or mixed-sign numerical values, introducing noise and artifacts from pretraining on diverse text corpora.
+   >
+   > However, explicit names or types of embedding models tested for numerical embeddings are not clearly listed in the excerpts available (pdf/2510.08009v1.pdf pp. 2,5,6).
+   >
+   > If you want me to look for embedding model names specifically, please let me know.
+
+   **Check:** Wrong: the paper does name them (see answer 8 above).
+
+9. **[General Synthesizer]**
+
+   > The paper "Language Models Do Not Embed Numbers Continuously" (2510.08009v1) provides a detailed analysis of how decimal precision affects numerical embeddings in language models. The key findings relevant to decimal precision are:
+   >
+   > 1. Numerical Understanding Degrades with Increasing Decimal Precision:
+   > The study finds that the quality of numerical embeddings degrades significantly as decimal precision increases. This means that embeddings for numbers with many decimal places tend to be less faithful or accurate in representing the underlying scalar values. The implication is that simply rounding numbers to fewer decimal places may actually improve performance in tasks involving numerical reasoning or similarity computations (p.5).
+   >
+   > 2. Embeddings Encode More Variation Than Numerical Information:
+   > A fundamental trade-off exists where numerical embeddings capture the numerical content (e.g., magnitude and signs) primarily along the first principal components; however, much of the embedding space encodes extraneous variations unrelated to the actual numerical values. Such noise and artifacts arise from the model's linguistic pretraining and obscure precise numerical representation (p.5-6).
+   >
+   > 3. Mixed Signs and Decimal Values Pose Additional Challenges:
+   > Embeddings quality is affected by both the presence of decimal points and the sign of the numbers. Mixed sign decimals and integers are particularly challenging and often degrade the embedding quality, complicating the preservation of ordinal scalar relationships in embeddings (p.1, p.5).
+   >
+   > 4. Practical Implications:
+   > Because of this sensitivity to decimal precision, applications requiring numerical embeddings for precise numerical tasks may benefit from preprocessing steps like rounding or restricting the decimal precision to reduce embedding noise and variability (p.5-6).
+   >
+   > In summary, decimal precision reduces the fidelity of numerical embeddings in language models, introducing noise and complicating continuous numerical representation within high-dimensional embedding spaces. Reducing decimal precision can help enhance embedding quality and downstream numerical reasoning performance.
+   >
+   > This synthesis is based mainly on the comprehensive empirical study and analysis presented in the paper "Language Models Do Not Embed Numbers Continuously" (2510.08009v1).
+
+   **Check:** Correct that quality drops as decimal precision increases, that the sign of the number matters, and that the paper suggests rounding. It gives no figures.
+
 # Any additional comments (optional)
 
-- Of the nine answers, seven are correct, answer 1 contains one wrong claim, and answer 8 is wrong.
-- The Router's choices were not always the best fit. Question 7 asks for a finding but went to the Methods Analyst, and question 8 asks about the setup but went to the Results Extractor.
+- LangGraph version: seven answers are correct, answer 1 contains one wrong claim, and answer 8 is wrong.
+- Swarm version: seven answers are correct, answer 6 contains one misread point, and answer 8 is wrong.
+- The two versions performed about equally well on these questions. They use the same model, index and specialist instructions.
+- Both versions missed the embedding model names in question 8, although the paper lists them. The passages they retrieved did not lead them to the names.
+- In the LangGraph version, the Router's choices were not always the best fit. Question 7 asks for a finding but went to the Methods Analyst, and question 8 asks about the setup but went to the Results Extractor.
 - Known bugs in `query-langchain.py`:
   - If the Router picks two specialists at once, the API rejects the next request (error 400, "No tool output found for function call"). `run_openrouter.py` avoids this.
   - Line 146 can crash with `KeyError: 'active_agent'`, probably when the Router does not pick a specialist. This was seen with Llama 3.2 3B. Using `result.get('active_agent', 'Router')` should prevent it (not tested).
-- `query-swarm.py` was tested with two questions and runs, but its answers were weaker. It named only two of ReAct's four benchmarks, and it also missed the embedding model names (question 8).
+- Answers can change between runs. In an earlier test with a slightly different question about ReAct's benchmarks and results, the Swarm version named only two of the four benchmarks.
 
 ## Tracking changes with Git
 
@@ -267,20 +511,21 @@ The `local-llama` folder has a version that runs on your own computer with Ollam
 1. Install Ollama from https://ollama.com and start it.
 2. Download the model once (about 2 GB):
 
-   ```
+   ```powershell
    ollama pull llama3.2:3b
    ```
 
-3. Install the packages and start the chatbot:
+3. Do steps 1 to 4 of the main guide if you have not done them yet. No API key is needed.
 
+4. Start the chatbot from the project folder:
+
+   ```powershell
+   .\venv\Scripts\python local-llama\ask_local.py
    ```
-   pip install -r local-llama/requirements.txt
-   python local-llama/ask_local.py
-   ```
 
-4. Wait for `Ready. Ask questions`, then type a question. An answer can take 30 seconds or more. Press Ctrl+C to quit.
+5. Wait for `Ready. Ask questions`, then type a question. An answer can take 30 seconds or more. Press Ctrl+C to quit.
 
-It uses the `faiss_index` folder of this project, so keep `local-llama` inside the project folder. The first run also downloads the embedding model.
+It uses the `faiss_index` folder of this project (see step 4 of the main guide), so keep `local-llama` inside the project folder. The first run also downloads the embedding model.
 
 ## How it differs from the original scripts
 
@@ -295,19 +540,19 @@ The simpler design is needed because Llama 3.2 3B did not work properly in the o
 
 ## Comparison on the nine questions
 
-| # | GPT-4.1 mini | Llama 3.2 3B |
-|---|---|---|
-| 1 | One wrong claim | Correct |
-| 2 | Correct | Partly wrong |
-| 3 | Correct | One claim too strong |
-| 4 | Correct | Incomplete |
-| 5 | Correct | Incomplete |
-| 6 | Correct | Incomplete |
-| 7 | Correct | Correct but very short |
-| 8 | Wrong | Wrong |
-| 9 | Correct | Mostly correct |
+| # | LangGraph, GPT-4.1 mini | Swarm, GPT-4.1 mini | Local, Llama 3.2 3B |
+|---|---|---|---|
+| 1 | One wrong claim | Correct | Correct |
+| 2 | Correct | Correct | Partly wrong |
+| 3 | Correct | Correct | One claim too strong |
+| 4 | Correct | Correct | Incomplete |
+| 5 | Correct | Correct | Incomplete |
+| 6 | Correct | One point misread | Incomplete |
+| 7 | Correct | Correct | Correct but very short |
+| 8 | Wrong | Wrong | Wrong |
+| 9 | Correct | Correct | Mostly correct |
 
-GPT-4.1 mini was more complete and more accurate overall. The two versions also differ in design, so this does not compare the models alone.
+GPT-4.1 mini was more complete and more accurate overall. The local version also differs in design, so this does not compare the models alone.
 
 ## Answers from Llama 3.2 3B
 

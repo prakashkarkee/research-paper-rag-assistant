@@ -1,0 +1,14 @@
+langchain
+langchain-community
+langchain-huggingface
+langchain-openai
+langchain-text-splitters
+langgraph
+langgraph-swarm
+faiss-cpu
+sentence-transformers
+pypdf
+python-dotenv
+openai
+# Swarm is only on GitHub. "pip install swarm" is a different package.
+git+https://github.com/openai/swarm.git
