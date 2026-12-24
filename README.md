@@ -1,5 +1,5 @@
 # Research Paper RAG Assistant
-This project is a multi-agent RAG system that answers questions about three research papers. A Router agent sends each question to a specialist agent, which searches the papers and answers with page references. I compared two frameworks, LangGraph and Swarm, and also a simpler local version with Llama 3.2.
+This project is a multi-agent RAG system that answers questions about three research papers. A Router agent sends each question to a specialist agent, which searches the papers and answers with page references. I compared two frameworks, LangGraph and Swarm, and also a simpler local version with Llama 3.2. I will upload the 3 pdf files which are published article research paper.
 
 # How to execute the scripts (e.g., command line parameters)
 
