@@ -31,17 +31,20 @@ This creates a `venv` folder that keeps the packages separate from the rest of y
 
 **Always start the scripts with `.\venv\Scripts\python`, not just `python`.** Plain `python` uses the computer's main Python, which may not have the packages. If your `venv` folder is somewhere else, change the path to match. For example, if it is two folders up, use `..\..\venv\Scripts\python`.
 
-## 4. Prepare the paper index
+## 4. Build the paper index
 
-The chatbots need the `faiss_index` folder. The project zip includes it, but the Git repository does not. If it is missing:
+The chatbots search the `faiss_index` folder, which is built from the PDFs in the `pdf` folder. The Git repository does not include `faiss_index`, so build it once before the first run:
 
-1. Create a folder named `pdf`.
-2. Download the three papers into it, using the file names listed under "File names" below.
-3. Build the index:
+1. Make sure the `pdf` folder contains the three papers listed under "File names" below. If they are missing, download them from the links there and save them with the same file names.
+2. Build the index:
 
    ```powershell
    .\venv\Scripts\python indexer.py
    ```
+
+This took about 2.5 minutes for the three papers (47 pages, 419 text pieces).
+
+To use other papers, replace the PDFs in the `pdf` folder and run `indexer.py` again. It replaces the old index.
 
 Leave the `--chunk_size` (600) and `--chunk_overlap` (100) options at their defaults: the script does not convert typed values to numbers.
 
@@ -82,21 +85,21 @@ The two OpenRouter scripts also accept `--index_dir` to use a different index fo
 
 # File names
 
-1. `2210.03629v3.pdf`: ReAct: Synergizing Reasoning and Acting in Language Models (https://arxiv.org/pdf/2210.03629v3)
-2. `2504.08066v1.pdf`: The AI Scientist-v2: Workshop-Level Automated Scientific Discovery via Agentic Tree Search (https://arxiv.org/pdf/2504.08066v1)
-3. `2510.08009v1.pdf`: Language Models Do Not Embed Numbers Continuously (https://arxiv.org/pdf/2510.08009v1)
+1. `Characterizing_Coding_Agent_Workloads_for_LLM _Serving.pdf`: TraceLab: Characterizing Coding Agent Workloads for LLM Serving (https://arxiv.org/pdf/2606.30560v2)
+2. `Quantization_and_training_of NN_for_efficient_int_arth_only_ref.pdf`: Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference (https://arxiv.org/pdf/1712.05877v1)
+3. `Towards_Understanding_and_Analyzing_Agentic_AI.pdf`: Towards Understanding and Analyzing Agentic AI Execution: A CPU-Centric Perspective (https://arxiv.org/pdf/2511.00739v4)
 
 # Questions
 
-1. What is ReAct and how does it combine reasoning and acting?
-2. Which benchmarks is ReAct evaluated on?
-3. How does ReAct compare with chain-of-thought on hallucination?
-4. What is The AI Scientist-v2 and how does it differ from The AI Scientist-v1?
-5. How does The AI Scientist-v2 use agentic tree search in its experiments?
-6. What happened when AI Scientist-v2 manuscripts were submitted to an ICLR workshop?
-7. Do language models embed numbers continuously?
-8. Which embedding models are tested for numerical embeddings?
-9. How does decimal precision affect the numerical embeddings of language models?
+1. What data does TraceLab collect, and from which coding agents?
+2. How do tool calls behave in coding agent workloads, in terms of popularity and latency?
+3. What is the prefix cache hit rate in coding agent sessions, and when do most cache misses occur?
+4. What quantization scheme is proposed for integer-arithmetic-only inference?
+5. How does training with simulated quantization work?
+6. How do quantized MobileNets compare with floating-point MobileNets on ImageNet?
+7. Which workloads and hardware systems are used to characterize agentic AI execution?
+8. How much can CPU-based tools contribute to the latency of agentic AI systems?
+9. How many CPU cores per GPU are enough to keep good throughput in agentic AI serving?
 
 # Answers
 
@@ -106,376 +109,413 @@ Both multi-agent versions answered all nine questions with GPT-4.1 mini, run thr
 
 1. **[General Synthesizer]**
 
-   > ReAct is a method that integrates reasoning and acting by augmenting an agent's action space to include both traditional actions and language-based thoughts or reasoning traces. In the ReAct framework, a reasoning trace is a type of action that does not impact the external environment but serves to process information and update the agent's context to support future reasoning or actions. This language-based action space allows the agent to interleave reasoning steps (thoughts) with acting steps, thereby enabling it to break down tasks, plan, and maintain awareness of the environment state more effectively.
+   > TraceLab collects detailed data on real coding-agent usage, focusing on session/request/step structure essential for serving decisions in LLM-based coding agents. It records long-horizon, multi-step interactions that include tool-triggered model invocations, tool latency, and user pacing between requests. The traces include metadata (e.g., model, session info), user messages (raw input text), and agent logs from coding agents like Claude Code and Codex, which persist full interaction logs for each session.
    >
-   > The core idea is that reasoning traces help compose useful information and create action plans that guide subsequent physical actions, making the problem-solving process more grounded, factual, and interpretable. This interleaving also supports human oversight, as humans can inspect the agent's reasoning and even edit its thoughts on the fly to steer behavior, facilitating collaborative problem solving.
+   > TraceLab captures traffic patterns that other datasets do not, particularly around tool usage within coding agents. For example, the traces reveal counts and latency of tool calls; Claude employs 54 different tools and Codex 31, with command execution as the most common tool, followed by file operations. This allows TraceLab to characterize the complexities of coding-agent workloads such as context growth, tool invocation behavior, and human-agent interaction timing (Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf pp.2, 3–4, 9, 14–15).
    >
-   > ReAct's approach contrasts with pure Chain-of-Thought (CoT) reasoning, which, while often more accurate in reasoning structure, can generate hallucinated facts. ReAct trades off some reasoning flexibility for more grounded and trustworthy problem solving thanks to its integration with external knowledge bases and its acting component.
-   >
-   > Empirically, ReAct improves over acting-only methods (referred to as Act) by better identifying relevant subgoals and products in task environments, resulting in higher success rates. For instance, ReAct achieved a 14% success compared to 6% from previous methods in some evaluations by effectively interleaving reasoning and acting. However, it can suffer from reasoning errors such as repetitive thoughts and actions.
-   >
-   > In sum, ReAct combines reasoning and acting by letting the agent alternate between "thought" actions (reasoning to update context) and "physical" actions (interacting with the environment), resulting in a structured, interpretable, and effective decision-making framework (from the paper "ReAct: Synergizing Reasoning and Acting in Language Models" especially pp. 2-5, 7, 27).
-   >
-   > References:
-   > - (pdf/2210.03629v3.pdf pp. 2-5, 7, 27)
+   > In summary, TraceLab collects real coding-agent traffic data from large language model coding agents Claude Code and Codex, including detailed session logs of user inputs, agent responses, tool calls, and system metadata, enabling a thorough analysis of coding-agent workloads and facilitating research on efficient LLM serving systems for coding agents.
 
-   **Check:** The main explanation is correct, but one claim is wrong: ReAct did not have "a 14% success compared to 6%". Those numbers are hallucination rates in successful answers: 14% for chain-of-thought and 6% for ReAct.
+   **Check:** Correct, but it leaves out the size of the data: about 4,300 sessions, 350,000 LLM steps and 430,000 tool calls from 43 developers.
 
 2. **[Results Extractor]**
 
-   > ReAct is evaluated on the following benchmarks:
+   > - [Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf p.0] reports that a large-scale cross-provider trace of real coding-agent usage includes about 4,300 sessions, roughly 350,000 LLM steps, and 430,000 tool calls collected over eight months, indicating heavy use of tools in coding agent workloads.
+   > - [Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf p.9-10] notes that tool call latency is significant enough to impact overall session latency, and that developing low-latency auto-approval and reducing tool-call framework overhead could reduce this latency.
+   > - [Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf p.9] suggests that scheduling policies, cache behavior, and backend routing impact latency, and improvements here could reduce end-to-end latency for multi-step coding-agent workflows.
+   > - [Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf p.15] finds that coding-agent workloads exhibit strongly long-tailed tool call distributions, indicating a small number of tools are very popular, and the rest are used much less frequently.
+   > - The same source (p.15) highlights the existence of long autonomous loops and human-paced gaps between requests, which shape the characteristics of tool call latency and session behavior.
+   > - Tool call counts show that command execution is the most common tool followed by file operations (p.9).
    >
-   > - HotpotQA (pdf/2210.03629v3.pdf p.4, p.5, p.13)
-   > - FEVER (pdf/2210.03629v3.pdf p.4, p.5)
-   > - ALFWorld (pdf/2210.03629v3.pdf p.7)
-   > - Webshop (pdf/2210.03629v3.pdf p.7)
-   >
-   > These four benchmarks cover knowledge-intensive reasoning tasks (HotpotQA, FEVER) as well as interactive decision-making environments (ALFWorld, Webshop).
+   > In summary, tool calls in coding agent workloads are very popular, with hundreds of thousands performed, dominated by a few common tools like command execution. Latency in tool calls is a non-negligible contributor to overall session latency, with opportunities to improve serving efficiency by optimizing caching, scheduling, and reducing overhead in the tool-call framework (p.9-10, 15).
 
-   **Check:** Correct. All four benchmarks are named.
+   **Check:** Incomplete. It says a few tools dominate, but gives no latency figures. The paper reports an average of 16.8 seconds, and that calls longer than 1 minute are only 4% of all calls but take 85% of the total tool-call time.
 
-3. **[General Synthesizer]**
+3. **[Results Extractor]**
 
-   > The ReAct approach compared to chain-of-thought (CoT) significantly reduces hallucination in reasoning processes. A study that analyzed 50 success and failure examples each from ReAct and CoT trajectories found that hallucination was a major problem in CoT, occurring as a false positive hallucinated reasoning trace or fact 14% of the time in successes and making up 56% of failure modes. In contrast, ReAct only had a 6% hallucination rate in success examples and 0% in failure cases involving hallucinated facts or reasoning traces. This shows ReAct produces more factual and grounded problem-solving behavior than CoT, which while more accurate in reasoning structure, suffers from hallucinated facts or thoughts (p.4-5).
+   > - The overall prefix cache hit rate in coding agent sessions is about 95.7%. Specifically, Claude achieves a hit rate of 95.8%, Codex 95.7% (token-weighted) (p.11).
+   > - For user-initiated steps, the prefix hit rate is lower due to longer idle times leading to cache misses: Claude has 86.9% and Codex 78.2% hit rates here, totaling 84.4% combined. For tool-result steps, the hit rate is higher, 97.9% for Claude, 97.2% for Codex, or 97.5% total (p.11).
+   > - Most cache misses occur in user-initiated steps due to human thinking time causing long gaps (idle time) between steps. Long gaps over 5 minutes start to cause low cache hit rates, and after 1 hour of inactivity, almost all steps experience a cache miss (p.11, p.13).
+   > - Tool-result steps usually have very short gaps between steps and thus near-perfect cache hits because they resume shortly (p.11).
+   > - An example session showed a cache miss occurring after 10 minutes of human inactivity (p.11).
+   > - The prefix cache eviction is sensitive to the idle time between steps, where long idle times, especially in user-initiated steps, cause eviction and cache misses (p.11, p.13).
    >
-   > ReAct achieves this by augmenting the agent's action space to include language-based "thoughts," which serve as reasoning traces that do not directly manipulate the environment but update the context to guide future reasoning or actions. This allows flexible reasoning that can decompose tasks and incorporate external information interactively, thus reducing hallucination and error propagation seen in static CoT reasoning that relies only on internal model representations (p.2, p.0).
-   >
-   > Though ReAct still faces reasoning errors such as repetitive or stuck reasoning loops and errors from uninformative search results, its grounding and interaction with external knowledge sources make it more reliable and interpretable. In interactive benchmarks like ALFWorld, ReAct notably outperforms several baselines by large margins, showing its advantage in complex environments where hallucination and reasoning errors can derail task completion (p.14, p.0, p.5).
-   >
-   > In summary, compared to chain-of-thought, ReAct's hybrid approach of alternating reasoning thoughts and actions grounded in external feedback leads to substantially less hallucination and more factual, grounded task-solving behavior (p.4-5).
+   > Therefore, the prefix cache hit rate is high (~96%) in coding agent sessions, with most misses happening in user-initiated steps after prolonged idle times, typically beyond 5 minutes and especially after 1 hour of inactivity. Tool-result steps maintain almost perfect cache hits given their short idle intervals. (Characterizing_Coding_Agent_Workloads_for_LLM _Serving.pdf pp.11-13)
 
-   **Check:** Correct. The numbers match the paper (6% vs. 14% in successful answers, 0% vs. 56% in failed ones).
+   **Check:** Correct. The hit rates and the 5-minute and 1-hour limits match the paper.
 
-4. **[General Synthesizer]**
+4. **[Methods Analyst]**
 
-   > The AI Scientist-v2 is an advanced automated scientific discovery framework designed to autonomously generate scientific code, run experiments, analyze results, and produce full scientific manuscripts. It builds upon and improves significantly over its predecessor, The AI Scientist-v1.
+   > The proposed quantization scheme for integer-arithmetic-only inference is an affine mapping between quantized integers \( q \) and real numbers \( r \), defined as:
    >
-   > Key differences and improvements of The AI Scientist-v2 over The AI Scientist-v1 are:
+   > \[
+   > r = S(q - Z)
+   > \]
    >
-   > 1. **Autonomy and Code Generation**: The AI Scientist-v1 heavily relied on human-authored code templates, requiring manual efforts to create new templates for each scientific topic area. This limited its autonomy and out-of-the-box deployability. In contrast, The AI Scientist-v2 eliminates dependency on such human-provided templates. It uses agentic tree search to autonomously generate the entire codebase, greatly enhancing its flexibility and autonomous operation (p.0-2).
+   > where \( S \) (scale) and \( Z \) (zero-point) are constants. This scheme quantizes both weights and activations as 8-bit integers, and a few parameters such as bias vectors as 32-bit integers.
    >
-   > 2. **Exploration Depth and Parallel Execution**: The AI Scientist-v1 followed a strictly linear hypothesis-testing routine, which limited the depth of scientific exploration. The AI Scientist-v2 enables parallel execution of experiments, allowing more profound and broader scientific exploration and hypothesis validation (p.1).
+   > Key details of this quantization scheme include:
+   > - It permits efficient implementation of all arithmetic using only integer arithmetic operations on quantized values.
+   > - It avoids implementations requiring lookup tables, as integer arithmetic performs better on SIMD hardware.
+   > - The quantization scheme is mathematically rigorous and is used both for integer-only inference and floating-point training to maintain high correspondence.
+   > - The framework is designed for efficient implementation on integer-arithmetic-only hardware like Qualcomm Hexagon and ARM NEON.
    >
-   > 3. **Integration of Visual Language Model (VLM) Feedback**: The AI Scientist-v2 incorporates VLM feedback during experiments and manuscript review, offering improved evaluation and refinement capabilities, which The AI Scientist-v1 did not possess (p.1).
+   > This approach leads to faster yet accurate inference particularly suitable for mobile CPUs, improving the tradeoff between accuracy and on-device latency (e.g., demonstrated on MobileNets).
    >
-   > 4. **Formal Peer Review and Evaluation**: The outputs of The AI Scientist-v2 have been evaluated through formal peer review at workshops, marking a progression towards scientific rigor, unlike The AI Scientist-v1 whose results were not submitted (p.1).
+   > Reference:
+   > - The mathematical form \( r = S(q - Z) \) and explanation (p.2)
+   > - Implementation involving 8-bit quantized weights and activations, 32-bit biases (p.1)
+   > - Overview of the scheme and its efficiency on integer-only hardware (p.0-2)
    >
-   > 5. **Workflow and Experimentation Stages**: The AI Scientist-v2 divides scientific experimentation into multiple agent-coordinated stages such as preliminary investigation, hyperparameter tuning, and further refinements, facilitating a more structured and in-depth scientific discovery process (p.4).
-   >
-   > In summary, The AI Scientist-v2 represents a more autonomous, flexible, and scientifically capable system compared to The AI Scientist-v1, achieved primarily through autonomous code generation, parallel experiments, use of visual feedback, and formal peer evaluation (p.0-4).
+   > All information comes from the paper "Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference" (pdf\Quantization_and_training_of NN_for_efficient_int_arth_only_ref.pdf).
 
-   **Check:** Correct on the main differences: no human-written templates, tree search instead of a linear process, parallel experiments, vision-model feedback and evaluation by peer review.
+   **Check:** Correct. It gives the formula, the 8-bit weights and activations, and the 32-bit biases.
 
 5. **[Methods Analyst]**
 
-   > Here is how The AI Scientist-v2 uses agentic tree search in its experiments:
+   > Training with simulated quantization works by incorporating the effects of quantization directly into the forward pass during training, while backpropagation is done as usual using floating-point precision. Specifically:
    >
-   > Data:
-   > - While specific dataset details are not highlighted in the excerpts, the system generates and runs code experiments producing statistics like means and standard deviations of results, indicating experimental data are generated or collected through the automated experiments.
+   > - The neural network computations are represented as a graph (e.g., in TensorFlow).
+   > - Fake quantization operations are inserted in the training graph to simulate the quantization of weights and activations during the forward pass.
+   > - Quantization parameters such as scale and zero-point are learned and mapped accordingly.
+   > - The weights and biases themselves remain stored in floating-point, allowing small updates via gradient descent.
+   > - This approach differs from training fully in floating point and then applying post-training quantization, which can cause significant accuracy drops especially in smaller models.
+   > - Instead, simulated quantization during training helps the network adapt to quantization effects, thereby preserving accuracy close to the unquantized model.
+   > - The quantization scheme used treats weights and activations differently for their quantization ranges, e.g., weights use their min/max range, while activations can have fixed ranges like [0,6] for ReLU6.
+   > - The training is co-designed with quantized inference to minimize accuracy loss from quantization on real models.
    >
-   > Model:
-   > - The AI Scientist-v2 uses language models (LLMs) and vision-language models (VLMs). Specifically, Claude 3.5 Sonnet (v2) is used for code generation with parameters like 8192 max tokens and temperature 0.5.
-   > - Integration of LLM and VLM feedback on script execution and visualizations contributes to the agentic tree search process.
+   > In summary, simulated quantization training involves embedding quantization simulation within the forward pass, training the network with this quantization effect considered, and keeping parameters float for updates, leading to better accuracy retention compared to naive post-training quantization (p.1-6, 8).
    >
-   > Training:
-   > - The system coordinates four stages of scientific experimentation through an Experiment Progress Manager (agent):
-   >   - Stage 1: Preliminary Investigation - establishing initial feasibility with a minimal prototype.
-   >   - Stage 2: Hyperparameter Tuning - refining implementation by optimizing hyperparameters like learning rate, epochs.
-   >   - Stage 3: Research Agenda Execution.
-   >   - Stage 4: Ablation Studies.
-   > - At each iteration, several nodes in the experimental tree are selected and expanded in parallel to explore different experiment directions.
-   > - Unlike the linear approach in AI Scientist-v1, AI Scientist-v2 employs a flexible, exploratory tree search (agentic tree search) to autonomously generate and refine experiment code.
-   > - The system manages nodes classified as non-buggy, buggy, hyperparameter, ablation, replication, aggregation, best nodes, and performs refinement or debugging accordingly.
-   > - The process captures metadata for each experiment run including high-level plan, error traces, runtime, performance, LLM and VLM feedback, figure file paths, and node status.
-   >
-   > Evaluation:
-   > - Experiment nodes are evaluated based on execution success (buggy or non-buggy), performance metrics recorded during runtime, and feedback from LLM and VLM on experiment code and visualizations.
-   > - The workflow supports parallel multi-node expansion, allowing the system to explore multiple experiment ideas concurrently.
-   > - Statistical reporting on results includes mean and standard deviation metrics.
-   >
-   > In summary, The AI Scientist-v2 employs agentic tree search by maintaining a structured experimental tree where each node represents an experiment with code generated and refined autonomously using LLMs. The tree search progresses through multiple defined scientific stages, with parallel expansion of nodes to explore and optimize experiment directions. The system integrates automated feedback loops from language and vision models to guide this search. This enables flexible, exploratory and automated scientific discovery beyond traditional linear experiment workflows (pdf/2504.08066v1.pdf pp.4-6, 20).
+   > If you'd like, I can also provide more detailed explanation of the algorithm or training protocol used.
 
-   **Check:** Correct on the four stages, parallel expansion, and buggy and non-buggy nodes. The Data/Model/Training/Evaluation headings come from the Methods Analyst's instructions and do not fit this question well.
+   **Check:** Correct.
 
-6. **[General Synthesizer]**
+6. **[Results Extractor]**
 
-   > When AI Scientist-v2 submitted three manuscripts to an ICLR 2025 workshop titled "I Can't Believe It's Not Better" (ICBINB), one of the manuscripts achieved a sufficiently high average reviewer score (6.33 out of 10) to surpass the workshop's acceptance threshold, while the other two did not meet the acceptance criteria. This resulted in one AI-generated manuscript being accepted at the workshop level, which generally has higher acceptance rates (60-80%) compared to main conference tracks (20-30%).
+   > - Integer-only quantized MobileNets achieve higher accuracies than floating-point MobileNets given the same runtime budget on Qualcomm Snapdragon cores (835 LITTLE, 835 big, 821 big) (Quantization_and_training_of_NN_for_efficient_int_arth_only_ref.pdf p.6).
+   > - The accuracy gap is substantial (~10%) for Snapdragon 835 LITTLE cores at 33ms latency needed for real-time (30 fps) operation, favoring integer quantized MobileNets (Quantization_and_training_of_NN_for_efficient_int_arth_only_ref.pdf p.6).
+   > - Latency-vs-accuracy tradeoff plots on Snapdragon 835 big core and Snapdragon 821 big core show integer-only MobileNets outperform floating-point MobileNets in this tradeoff (Quantization_and_training_of_NN_for_efficient_int_arth_only_ref.pdf p.6).
+   > - The integer quantization scheme benefits from fast integer-arithmetic circuits in CPUs to deliver improved latency-vs-accuracy tradeoff compared to floating-point MobileNets on ImageNet (Quantization_and_training_of_NN_for_efficient_int_arth_only_ref.pdf p.1).
    >
-   > However, prior to the workshop, the authors arranged with the workshop organizers and ICLR leadership that any accepted AI-generated manuscripts would be withdrawn after the review process. This was done to avoid prematurely setting a precedent for purely AI-generated research entering the official scientific record without broader community consensus. Reviewers were informed about the experiment only after peer review, and the accepted paper did not appear on the public OpenReview forum.
-   >
-   > The submission and evaluation happened with full institutional review board (IRB) approval and transparent coordination with ICLR leadership and workshop organizers. This experiment aimed to rigorously evaluate the quality of AI-generated research by subjecting it to the same peer-review processes as human work. The authors also open-sourced the codebase and experiment data for community exploration.
-   >
-   > The authors note the system's current limitations: AI Scientist-v2 does not yet consistently reach the standards required for top-tier conference publications, nor even consistently for workshops. The accepted manuscript was considered exploratory and preliminary work among top 45% of workshop papers, but the AI system still struggles with genuinely novel, high-impact scientific inquiry aspects (2504.08066v1.pdf, pp.1, 7-8, 12-13).
-   >
-   > In summary, the AI Scientist-v2's submissions were peer-reviewed in a controlled experiment at the ICLR workshop, leading to one accepted paper that was then voluntarily withdrawn to foster responsible, open discussion on AI-generated science in the community.
+   > In summary, quantized MobileNets provide a significantly better latency-accuracy tradeoff on ImageNet relative to floating-point MobileNets, especially evident on mobile processors like Qualcomm Snapdragon cores.
 
-   **Check:** Correct. One manuscript scored 6.33 out of 10, above the acceptance threshold, and was withdrawn as agreed. The answer says reviewers were told only after the review. The paper says this too, but it also says they were told beforehand that some submissions might be AI-generated.
+   **Check:** Correct. The 10% accuracy gap at 33 ms is in favor of the quantized models.
 
 7. **[Methods Analyst]**
 
-   > The paper "Language Models Do Not Embed Numbers Continuously" investigates whether language models embed numbers in a continuous manner in their embedding space.
+   > Here is the methodology related to workloads and hardware systems used to characterize agentic AI execution extracted from the paper "Towards Understanding and Analyzing Agentic AI":
    >
-   > Key findings relevant to your question are:
+   > ### Data (Workloads)
+   > - Five representative agentic AI workloads are selected to study how workflow structure and tool execution shape CPU demand. These workloads target challenging applications in:
+   >   - Information seeking
+   >   - Formal mathematics
+   >   - Command-line task execution
+   >   - Algorithmic optimization
+   > - The workloads exhibit diverse computational patterns.
+   > - Two of the workloads are host-orchestrated with differences in agentic flow and repetitiveness:
+   >   - Web-Augmented Agent: follows a serial, single-step pipeline for retrieval-augmented question answering.
+   > - The characterization is organized by agentic flow (serial/parallel), repetitiveness (single/multi-step), and orchestrator (LLM/Host).
    >
-   > - Although language model embeddings can be used to reconstruct the original numeric values with high fidelity (R² ≥ 0.95), indicating that the numeric information is preserved, the embeddings do not represent numbers as continuous values.
-   > - Principal component analysis shows that principal components explain only a small portion of the variation in the embeddings.
-   > - The first principal component correlates meaningfully with input numerical precision, suggesting the ordinal structure of numbers is somewhat captured.
-   > - However, considerable noise and non-continuity are introduced in the embedding space, indicating that models do not create a smooth continuous numeric representation.
-   > - The study examined models from three major providers (OpenAI, Google Gemini, Voyage AI) to draw these conclusions.
-   >
-   > Thus, the evidence indicates language models do not embed numbers continuously, despite preserving some numerical relationships and enabling approximate reconstruction (filename pdf/2510.08009v1.pdf, p.0-1, 5-6).
-   >
-   > Summary:
-   > - Numeric embeddings are not continuous.
-   > - Some ordinal and precision-related structure is present.
-   > - Noise and non-linearities disrupt continuity.
-   >
-   > No detailed experimental setup, model architecture, or training protocol is described in the accessible parts for methodology extraction. The focus is on the analysis of pretrained model embeddings.
-
-   **Check:** Correct. It gives both sides: values can be reconstructed well (R² ≥ 0.95), but the principal components explain only a small part of the variation.
-
-8. **[Results Extractor]**
-
-   > The embedding models tested for numerical embeddings include:
-   >
-   > - [2510.08009v1.pdf] Large Language Models (LLMs) specifically targeted at embedding applications, though the exact model names are not listed in the extracted context (p. 2).
-   > - The paper analyzes the quality of embeddings by measuring linear reconstruction and PCA-based metrics, using datasets of scalars with varying decimal precision and sign (mixed sign decimals and integers) (p. 2,5).
-   > - Numerical information preservation in the embedding space is studied, showing that the first principal component tends to correlate with magnitude across most models tested, despite noise and extraneous variation (p. 5,6).
-   > - Another paper (2504.08066v1.pdf) discusses embedding dimension sizes (16, 32, 64, 128) affecting model accuracy and capacity, but does not specify the exact embedding models by name (p. 36).
-   >
-   > No explicit list of specific embedding model names (like BERT, GPT, etc.) was found in the retrieved text regarding numerical embeddings. The focus is more on evaluating embedding quality and properties across generic LLM embeddings for numeric data.
-   >
-   > Thus, the tested embedding models are described as LLM-based embeddings targeted at numeric data scenarios, assessed via newly proposed numerical embedding metrics on controlled numerical datasets (decimals and integers) (2510.08009v1.pdf p.2,5-6). Embedding dimension impact was also tested on performance (2504.08066v1.pdf p.36).
-
-   **Check:** Wrong: the paper does name them. It tests Google's gemini-embedding-001, OpenAI's text-embedding-3 models and text-embedding-ada-002, and the Voyage AI 3.5 series (default, lite and large). The answer also brings in embedding sizes from a different paper, which are not relevant.
-
-9. **[Methods Analyst]**
-
-   > Here is the extracted methodology related to the effect of decimal precision on numerical embeddings of language models from the paper titled "Language Models Do Not Embed Numbers Continuously":
-   >
-   > ### Data
-   > - The experiments consider real scalar numbers \( x \in \mathbb{R} \).
-   > - Numerical inputs include different cases such as positive decimals, mixed sign decimals, and mixed sign integers.
-   > - The dataset involves scalar numbers \( x \) with specified numbers of integer and decimal places.
-   >
-   > ### Model
-   > - The analysis considers embedding models, i.e., language models that output embeddings \( \hat{x} \in \mathbb{R}^d \) where \( d \) is the embedding dimensionality.
-   > - The embedding models are pretrained on diverse text corpora, which introduces numerical noise.
-   > - The embeddings include both components correlating with numerical value as well as spurious components unrelated to number content.
+   > ### Model / Hardware Systems
+   > - Two different CPU-GPU systems are used for characterization and evaluation:
+   >   - **Sys 1:**
+   >     - CPU: Intel EMR (2 × 32 cores)
+   >     - CPU Memory: DDR5 512 GB
+   >     - GPU: NVIDIA H200
+   >     - GPU Memory: HBM3e 141 GB
+   >   - **Sys 2:**
+   >     - CPU: 72-core NVIDIA Grace CPU (8 cores per GPU)
+   >     - CPU Memory: LPDDR5X 480 GB
+   >     - GPU: NVIDIA GH200
+   >     - GPU Memory: HBM3 96 GB
    >
    > ### Training
-   > - There is no explicit mention of training setup in the extracted sections, likely because the study analyzes pretrained language models without retraining.
-   > - The paper discusses the fidelity and degradation of numerical understanding with increasing decimal precision.
+   > - Not explicitly detailed in the extracted text. The focus is on profiling and characterizing serving and execution rather than training.
    >
    > ### Evaluation
-   > - The evaluation involves quantifying how well embeddings capture the ordinal, one-dimensional nature of scalar values.
-   > - Metrics such as explained variance and principal component analysis are used to assess numerical embedding quality.
-   > - The study finds that increasing decimal precision degrades embedding quality, introducing noise and extraneous variation.
-   > - The sign of numbers substantially impacts embedding quality.
-   > - Practical implication: rounding numbers to fewer decimal places may improve performance in downstream numerical reasoning or similarity tasks.
+   > - They analyze CPU demand shaped by workflow structure and tool execution.
+   > - They profile latency, CPU usage, and energy consumption.
+   > - They study concurrency effects on CPU capacity needed to sustain throughput and energy consumed per task.
+   > - Cross-vendor and cross-CPU scaling are part of measurement scope in prior works.
+   > - The effects of CPU contention on throughput and GPU energy per task are considered, especially at high concurrency.
    >
-   > ### Summary of Effects
-   > - Numerical understanding degrades significantly as decimal precision increases.
-   > - Embedding spaces include both numerical information and noise/artifacts.
-   > - There is a fundamental trade-off between preserving numerical information and introducing extraneous variation in embeddings.
+   > ### Summary
+   > - The study uses five diverse workloads in agentic AI focusing on their execution structure.
+   > - Two sophisticated CPU-GPU hardware setups represent different architectures for profiling.
+   > - Evaluation focuses on CPU usage, latency, energy, and concurrency effects in serving agentic AI.
    >
-   > These insights indicate decimal precision negatively affects numerical embeddings by increasing noise and reducing the faithful representation of numerical magnitude in the embedding space (2510.08009v1.pdf pp. 0-6).
-   >
-   > If you want, I can provide more detailed excerpts on the exact experimental setup or model architectures if needed.
+   > If you need more details on other aspects like training protocols or specific metrics used for evaluation, those are not described in these excerpts (file: Towards_Understanding_and_Analyzing_Agentic_AI.pdf).
 
-   **Check:** Correct that quality drops as decimal precision increases, that the sign of the number matters, and that the paper suggests rounding. It gives no figures.
-
-## Swarm version (`query-swarm.py`)
-
-1. **[General Synthesizer]**
-
-   > ReAct is a framework designed to combine reasoning and acting in a sequential decision-making process. It augments an agent's action space to include both physical actions and language-based thoughts or reasoning traces. This expanded action space allows the agent to interleave reasoning steps (thoughts) with acting steps in a cohesive manner.
-   >
-   > Specifically, ReAct treats reasoning as language-based actions that do not alter the external environment but instead generate useful information to support future actions. Each thought updates the agent's context by adding the new reasoning step, helping decompose task goals, create action plans, and track the environment state. This approach enables the agent to alternate between thinking about the problem and taking actions based on those thoughts.
-   >
-   > ReAct has shown several benefits:
-   > - It leads to problem-solving trajectories that are more grounded and fact-driven, improving trustworthiness by leveraging external knowledge sources.
-   > - It allows humans to inspect and edit the reasoning steps ("thought edits"), enabling human-aligned and controllable AI behavior that can be corrected on the fly.
-   > - It contains mechanisms to handle reasoning errors, such as repetitive loops in thought generation.
-   > - It achieves better performance compared to prior purely acting methods by effectively bridging reasoning and action, for example, improving success rates on tasks like Webshop by 10%.
-   >
-   > However, the structural constraint of interleaving reasoning and acting can reduce flexibility and increase some reasoning errors compared to other methods solely focused on reasoning. Also, successful knowledge retrieval is critical for effective reasoning in ReAct.
-   >
-   > Overall, ReAct represents a hybrid approach where reasoning (generating language thoughts) and acting (taking environment-affecting actions) are combined in a unified framework to support more grounded, interpretable, and controllable agent behavior (source: 2210.03629v3.pdf pp. 2-5, 7, 13-14).
-
-   **Check:** Correct. The 10% improvement on WebShop is the paper's figure for ReAct against imitation and reinforcement learning methods.
-
-2. **[Methods Analyst]**
-
-   > ReAct is evaluated on the following benchmarks:
-   >
-   > 1. HotpotQA - A multi-hop question answering benchmark used to test knowledge-intensive reasoning tasks.
-   > 2. FEVER - A fact verification benchmark.
-   > 3. ALFWorld - An interactive environment benchmark.
-   > 4. Webshop - Another interactive environment benchmark involving human-annotated trajectories and imitation + reinforcement learning.
-   >
-   > In these evaluations, ReAct shows improved performance over baselines like CoT (Chain-of-Thought prompting) and Act (an acting-only prompt). For example, on ALFWorld, ReAct achieves an average success rate of 71%. On Webshop, ReAct outperforms previous methods, with a success rate of 40.0 compared to 30.1 for Act (p.4,7 pdf/2210.03629v3.pdf).
-   >
-   > Additionally, combinations of ReAct with CoT-SC (Self-consistency Chain-of-Thought) methods are tested on HotpotQA and FEVER, showing that hybrid prompting methods leveraging ReAct lead to better performance than CoT-SC alone (p.4-5 pdf/2210.03629v3.pdf).
-
-   **Check:** Correct. All four benchmarks are named, and the ALFWorld (71%) and WebShop (40.0 vs. 30.1) success rates match the paper.
-
-3. **[General Synthesizer]**
-
-   > ReAct and chain-of-thought (CoT) reasoning differ notably in how they handle hallucination during reasoning tasks.
-   >
-   > ReAct augments the agent's action space to interleave language thoughts with actions that interact with an external environment or knowledge base. This interaction provides grounding for the reasoning process and enables the agent to update its beliefs based on external feedback, aiming to overcome hallucination and error propagation issues that CoT faces. CoT, in contrast, relies solely on internal reasoning chains without external grounding, making it more vulnerable to hallucinated facts or reasoning.
-   >
-   > Empirical analysis on the HotpotQA dataset shows that hallucination is a much larger problem for chain-of-thought: hallucinated reasoning traces or facts accounted for 14% false positives in CoT's successes and a major 56% failure mode. By comparison, ReAct had only 6% hallucination-related false positives and no hallucination failure cases. ReAct's failures were more often due to reasoning errors or non-informative search results rather than hallucination. However, ReAct can suffer from repetitive reasoning loops and depends heavily on retrieving informative external knowledge (p.2, p.5).
-   >
-   > An example in ALFWorld demonstrates how ReAct's hallucinating thought caused failure, which could be corrected by human intervention, illustrating the interpretability advantage and residual hallucination challenge in ReAct (p.14).
-   >
-   > In summary, ReAct substantially reduces hallucination compared to chain-of-thought reasoning by grounding thoughts in interactive external knowledge access and observations, but it still faces some challenges such as reasoning loops and search quality dependency. Chain-of-thought is more prone to hallucinated facts and error propagation due to lack of external grounding (p.0, p.2, p.5, p.14).
-   >
-   > Reference: "ReAct: Synergizing Reasoning and Acting in Language Models" (pdf/2210.03629v3.pdf)
-
-   **Check:** Correct. The numbers match the paper, and it also mentions a failed ALFWorld example caused by a hallucinated thought.
-
-4. **[General Synthesizer]**
-
-   > The AI Scientist-v2 is a significantly improved version of The AI Scientist-v1 with several key advancements that enhance its autonomy and scientific discovery capabilities. The major differences and improvements are:
-   >
-   > 1. Autonomy and Template Dependency:
-   > - The AI Scientist-v1 heavily relied on human-authored code templates that required manual effort to create for each new research topic, which limited its autonomy and out-of-the-box deployability.
-   > - The AI Scientist-v2 entirely eliminates this dependency on human-provided code templates. This makes it much more autonomous and capable of operating without human intervention for code generation (p.0, 2).
-   >
-   > 2. Research Idea Generation:
-   > - The AI Scientist-v1 proposed research ideas mostly as incremental modifications or extensions based on an existing codebase.
-   > - The AI Scientist-v2 adopts a higher-level, more open-ended approach to idea generation, akin to how a human researcher formulates new hypotheses and experimental designs. It integrates literature review tools to assess novelty and relevance while generating ideas, thus grounding its research in the existing scientific context from the start (p.3).
-   >
-   > 3. Experimentation Approach:
-   > - The AI Scientist-v1 followed a strictly linear and shallow experimentation process, preventing deeper exploration of scientific hypotheses.
-   > - The AI Scientist-v2 introduced a structured agentic tree search, which allows parallel execution of experiments and a more thorough exploration of the research space (p.0, 3).
-   >
-   > 4. Use of Visual Language Models (VLM):
-   > - The AI Scientist-v2 incorporates enhanced VLM integration to provide experimental feedback and assist manuscript review, a feature absent in the v1 version (p.1).
-   >
-   > 5. Scientific Manuscript Production and Evaluation:
-   > - The AI Scientist-v1 was capable of generating code, running experiments, visualizing outcomes, and producing manuscripts, but results were not submitted for peer review.
-   > - The AI Scientist-v2 produces manuscripts evaluated through formal peer review, achieving workshop-level acceptance though it does not yet consistently meet top-tier conference standards (p.12).
-   >
-   > In summary, The AI Scientist-v2 advances autonomy, idea generation sophistication, experimental depth via agentic tree search, and integration of literature and VLMs compared to the more manually dependent, linear, and less autonomous v1 system (p.0-3,12). It marks a substantial step forward in automated scientific discovery frameworks (p.0).
-
-   **Check:** Correct. It also explains the change in idea generation: v1 mostly proposed small changes to existing code.
-
-5. **[Methods Analyst]**
-
-   > Here is how The AI Scientist-v2 uses agentic tree search in its experiments:
-   >
-   > Data:
-   > - The focus is on scientific experimentation workflows rather than conventional datasets.
-   > - Experiments proceed through stages: preliminary investigation, hyperparameter tuning, research agenda execution, and ablation studies.
-   >
-   > Model:
-   > - The system is an agent-based framework leveraging Large Language Models (LLMs) and Vision Language Models (VLMs) for feedback.
-   > - It incorporates multiple agents managing different experimental stages with roles in debugging, refinement, and replication.
-   >
-   > Training:
-   > - Not traditional machine learning training but iterative experimental code refinement.
-   > - Initial experiments run in parallel from root nodes; error traces, performance metrics, and feedback guide subsequent nodes.
-   > - Tree search is parallelized, allowing multiple nodes (representing experiment variations) to be expanded simultaneously, improving exploration flexibility compared to the linear approach in AI Scientist-v1.
-   >
-   > Evaluation:
-   > - Experiments produce multiple outputs including code execution status (buggy/non-buggy), runtime, performance metrics, visualization results, and feedback from LLMs and VLMs.
-   > - The system selects nodes to expand based on these results, supporting refinement, debugging, aggregation, and replication.
-   > - Statistical measures such as means and standard deviations are reported for figures and results.
-   >
-   > Overall, The AI Scientist-v2's agentic tree search manages the experimental workflow as a dynamic tree where nodes correspond to different experiments or experiment modifications, enabling parallel exploration and systematic scientific discovery (p.4-6, 22, 27).
-   >
-   > If you want, I can provide a more detailed breakdown of each stage or the technical architecture.
-
-   **Check:** Correct, and it names the four stages. As with the LangGraph version, the Data/Model/Training/Evaluation headings do not fit this question well.
-
-6. **[General Synthesizer]**
-
-   > When manuscripts generated by The AI Scientist-v2 were submitted to an ICLR 2025 workshop titled "I Can’t Believe It’s Not Better" (ICBINB), a few key outcomes and procedural details emerged:
-   >
-   > 1. Submission and Review:
-   > - Three fully automated manuscripts produced by The AI Scientist-v2 were submitted to the workshop's peer-review process.
-   > - Reviewers were informed that some submissions might be AI-generated and given an option to opt out.
-   > - One of the three manuscripts received sufficiently high reviewer scores (average 6.33/10) to surpass the workshop’s acceptance threshold.
-   > - The other two submissions received lower scores and were not accepted.
-   >
-   > 2. Post-Review Handling:
-   > - Prior to submission, arrangements were made with ICLR leadership and workshop organizers that any accepted AI-generated papers would be withdrawn after the review process. This was to avoid setting an early precedent for purely AI-generated research entering the official scientific record without community consensus.
-   > - Consequently, the accepted AI-generated paper was withdrawn post-review.
-   >
-   > 3. Context and Significance:
-   > - Acceptance was at a workshop level rather than the main conference track. Workshop acceptance rates are generally higher (60-80%) compared to main conference rates (20-30%) at venues like ICLR.
-   > - The AI Scientist-v2 does not yet consistently meet the rigorous standards of top-tier conference publications or even workshop-level consistently.
-   > - The experiment and its full data/code were open-sourced to encourage further exploration of AI's role in scientific research.
-   > - The process had full transparency and coordination with ICLR leadership, workshop organizers, and institutional IRB approval.
-   >
-   > 4. Limitations and Ethical Considerations:
-   > - The AI Scientist-v2 still faces limitations such as generating genuinely novel, high-impact scientific inquiries.
-   > - Responsible oversight and broader community discussion are emphasized as essential before AI-generated research is formally integrated into scientific records.
-   > - One reviewer commented on not understanding central parts of the paper, highlighting challenges in AI-generated scientific communication.
-   >
-   > In summary, this controlled experiment demonstrated that AI-generated work like that from The AI Scientist-v2 can achieve acceptance at competitive workshop levels within ICLR peer review, albeit with oversight and post-acceptance withdrawal to allow time for community deliberation on the role of fully AI-authored research (source: 2504.08066v1.pdf pp. 1,7-9,12-13).
-
-   **Check:** Mostly correct, and it correctly says reviewers were told beforehand. One point is misread: no reviewer commented on not understanding the paper. The paper quotes a low-confidence rating whose standard wording says the reviewer may not have understood central parts.
-
-7. **[Methods Analyst]**
-
-   > Language models do not embed numbers continuously. The study "Language Models Do Not Embed Numbers Continuously" shows that although language model embeddings can be used to reconstruct the original numeric values with high fidelity (R² ≥ 0.95), the principal components in the embedding space only explain a minor share of the variation. This implies that numeric spaces are not represented continuously but rather with significant noise and non-continuous structure. They also found that while the first principal component correlates meaningfully with numerical ordering (ordinal structure), the overall embedding structure does not form a continuous numeric representation (p.0-1, 5).
-   >
-   > In summary, language models represent numeric values in a noisy, non-continuous way rather than as continuous embeddings. This challenges the idea of smooth numeric embeddings in these models.
-
-   **Check:** Correct. Short, but it covers both sides: good reconstruction (R² ≥ 0.95), but little of the variation explained by the principal components.
+   **Check:** Incomplete, with one mistake. It says there are five workloads but names only the Web-Augmented Agent. The others are the Deep Search, Theorem-Proving, Terminal-Based and Algorithmic Optimization Agents. The "8 cores per GPU" belongs to Sys 1, not Sys 2.
 
 8. **[Methods Analyst]**
 
-   > The documents discuss testing of several embedding models for numerical embeddings, but they do not provide a detailed list of all models tested specifically for numerical embeddings. The analysis highlights general findings about embedding models, particularly large language model (LLM) embeddings, with respect to numerical information:
+   > Here is the extracted methodology and findings relevant to the contribution of CPU-based tools to the latency in agentic AI systems:
    >
-   > - Embedding models encode numerical information with a trade-off: while the primary component of variation in embeddings correlates with numerical values, much of the embedding space encodes unrelated variation or noise.
-   > - Numerical precision and sign of numbers impact embedding quality significantly.
-   > - The principal components of embeddings somewhat reflect number magnitude and ordinal structure of numbers.
-   > - Current embedding models may struggle with high precision or mixed-sign numerical values, introducing noise and artifacts from pretraining on diverse text corpora.
+   > ### Data
+   > - The study profiles five representative agentic AI workloads with varying degrees of parallelism, feedback, and orchestration.
+   > - Experiments are conducted on two CPU–GPU systems:
+   >   - Sys 1: Intel Emerald Rapids x86 CPU (2 × 32 cores), NVIDIA H200 GPU
+   >   - Sys 2: NVIDIA Grace Arm CPU (72-core), NVIDIA GH200 GPU
    >
-   > However, explicit names or types of embedding models tested for numerical embeddings are not clearly listed in the excerpts available (pdf/2510.08009v1.pdf pp. 2,5,6).
+   > ### Model
+   > - The focus is on agentic AI systems where GPUs perform LLM inference and CPUs execute local tools and support inference serving.
+   > - Agentic workflows are classified by agentic flow (serial/parallel), repetitiveness (single/multi-step), and orchestration (LLM/host).
    >
-   > If you want me to look for embedding model names specifically, please let me know.
+   > ### Training
+   > - Not explicitly detailed as the paper is about system performance characterization, not model training.
+   >
+   > ### Evaluation
+   > - End-to-end (E2E) latency is analyzed, focusing separately on LLM inference on the GPU and tool execution on the CPU.
+   > - CPU time usage for tools can account for more than half of the agentic AI system's E2E latency.
+   > - The CPU contention caused by tools competing with inference can leave the GPU waiting, reducing throughput and increasing GPU energy consumption per task.
+   > - Even in scenarios where LLM inference dominates latency, tools can consume most of the host CPU time.
+   > - High concurrency exacerbates contention, suggesting a need for CPU-GPU co-optimization.
+   > - The study measures how tool execution and inference serving overlap and how parallelism in tools influences CPU demands.
+   >
+   > ### Key Takeaways
+   > - CPU-based tool processing can account for a significant fraction—more than half—of total latency in agentic AI workloads.
+   > - The system architecture and agentic workflow structure heavily influence CPU contribution to latency.
+   > - There is a trade-off between reserving CPU cores for inference serving and tool execution, affecting throughput and energy usage.
+   >
+   > This analysis justifies emphasizing CPU-GPU co-optimization strategies to reduce latency in agentic AI systems, as the CPU-based tools are a major bottleneck (pdf\Towards_Understanding_and_Analyzing_Agentic_AI.pdf pp. 0-1, 3, 8).
 
-   **Check:** Wrong: the paper does name them (see answer 8 above).
+   **Check:** Correct: more than half of the end-to-end latency. It does not give the figures per workload. The highest is 59%, for summarization in the Web-Augmented Agent on Sys 1.
+
+9. **[Methods Analyst]**
+
+   > The paper "Towards Understanding and Analyzing Agentic AI" provides detailed characterization regarding the CPU core allocation per GPU needed to maintain good throughput in agentic AI serving.
+   >
+   > ### Summary of Findings:
+   > - On a system with 72-core NVIDIA Grace CPU (Sys 2), the studied agentic AI workloads reach at least 95% of their maximum throughput with CPU core allocations ranging roughly from 8 to 32 cores per GPU, depending on the concurrency and workload.
+   > - For example, with 64 tasks in flight on Sys 2, between 8 to 32 CPU cores per GPU are sufficient to sustain at least 95% of the throughput delivered by all 72 cores.
+   > - Doubling CPU cores can significantly improve throughput in some cases, such as from 8 to 16 cores improving the throughput for the Theorem-Proving Agent.
+   > - GPU utilization alone is not a reliable indicator of whether CPU allocation is sufficient; even at high GPU utilization, insufficient CPU cores limit throughput.
+   > - The amount of CPU cores needed depends on workload parallelism and concurrency. Some agents benefit more than others from higher CPU core allocation.
+   > - The CPU-GPU provisioning and workflow scheduling should be jointly optimized considering task concurrency and energy efficiency.
+   >
+   > ### Relevant Data from the Paper:
+   > - System specifications included a 72-core NVIDIA Grace CPU paired with NVIDIA H200 or GH200 GPUs.
+   > - Experimental results showed usage patterns for five different agentic AI workloads.
+   > - Example throughput target meeting with eight cores at low concurrency but requiring 16 cores at higher concurrency.
+   > - The paper suggests a range of 8 to 32 CPU cores per GPU for good throughput in common agentic scenarios (reaching ≥95% throughput).
+   >
+   > ### Conclusion:
+   > For agentic AI serving on the evaluated system (72-core CPUs per GPU), allocating roughly 8 to 32 CPU cores per GPU is generally sufficient to maintain good throughput depending on the workload and concurrency level. Lower allocations may lead to the GPU waiting on CPU results, reducing throughput and increasing GPU energy per task. The specific number depends on the concurrency and workload details.
+   >
+   > This characterization advocates treating CPU-GPU provisioning and scheduling jointly to optimize throughput and energy efficiency.
+   >
+   > Reference: "Towards_Understanding_and_Analyzing_Agentic_AI.pdf" pages 0-8 (especially pp.6-7)
+
+   **Check:** Correct on the main point: 8 to 32 cores per GPU keep at least 95% of the 72-core throughput. One detail is wrong: the Grace CPU is paired only with the GH200. The H200 belongs to the Intel system.
+
+## Swarm version (`query-swarm.py`)
+
+1. **[Methods Analyst]**
+
+   > TraceLab collects comprehensive workload data from real coding agents to characterize their traffic and usage patterns. Specifically, it measures real coding-agent traffic with the level of system detail necessary for LLM serving research.
+   >
+   > The coding agents from which TraceLab collects data include:
+   > - Claude Code
+   > - Codex
+   >
+   > These agents provide raw logs for each session capturing the full interaction between the user and the agent. The logs include event types such as:
+   > - Metadata: session-level information like model, permission mode, and title
+   > - User messages: user inputs comprising the raw input text
+   >
+   > This data captures the session/request/step structure of coding agents, including long accumulated context, frequent tool-triggered model invocations, tool latency, and human-paced gaps between requests. This detailed trace data fills gaps left by existing public traces and benchmarks, which do not expose the multi-step, tool-calling structure and detailed workload behaviors of coding agents (pdf\Characterizing_Coding_Agent_Workloads_for_LLM _Serving.pdf p.2, 3, 14–15).
+
+   **Check:** Correct, but it leaves out the size of the data: about 4,300 sessions, 350,000 LLM steps and 430,000 tool calls from 43 developers.
+
+2. **[General Synthesizer]**
+
+   > In coding agent workloads, tool calls show distinct patterns in terms of popularity and latency based on a large-scale trace analysis of about 430,000 tool calls over 4,300 sessions involving both Claude Code and Codex models.
+   >
+   > **Popularity:**
+   > - A relatively small subset of tools dominates usage. For Claude, 54 different tools were observed, while Codex used 31.
+   > - The most frequently used tool is command execution, which is predominant for both models.
+   > - File operations such as reading and editing files follow command execution in popularity.
+   > - For Claude, the top three tools constitute over 80% of calls; for Codex, the top three tools make up 95% of calls.
+   > Thus, a few key tools drive the majority of tool call volume (p.9-10).
+   >
+   > **Latency:**
+   > - The overall average tool-call latency is about 16.8 seconds, but this varies heavily by tool type.
+   > - File operations tend to have low latency, often in milliseconds to seconds.
+   > - Other tool types, like Agent or AskUserQuestion, may take minutes.
+   > - Latency within the same tool type varies significantly; e.g., Claude’s Bash tool ranges from milliseconds to minutes, with a median below one second.
+   > - Tool-call latency distribution has a strong long tail:
+   >   - For Claude, calls under 1 second account for 70% of calls but less than 1% of total tool-call time.
+   >   - Calls longer than 1 minute represent only 4.9% of calls but contribute 92% of total tool-call time.
+   > - Codex shows substantial overhead beyond internal execution time, indicating system-level latency causes (p.9-11).
+   >
+   > **Implications:**
+   > - Most tool calls are fast in number but longer calls dominate total latency.
+   > - Tool type alone is insufficient for predicting latency; semantic understanding and recent latency history are needed.
+   > - Reducing the overhead of tool calling frameworks and developing low-latency auto-approval might reduce latency impact.
+   > - Optimizations in scheduling, routing, and prefix cache management are suggested for performance improvements (p.10-11, 15).
+   >
+   > In summary, tool calls in coding agent workloads are skewed towards a small number of tools with command execution dominating usage. They exhibit long-tailed latency distributions where most calls are quick, but a small proportion of long-running calls heavily influence overall latency. Managing this latency profile is critical to improving coding agent responsiveness and efficiency (p.0-15).
+   >
+   > This detailed characterization is from the paper "Characterizing Coding Agent Workloads for LLM Serving" (pdf\Characterizing_Coding_Agent_Workloads_for_LLM _Serving.pdf, pages 0, 9-11, 15).
+
+   **Check:** Correct and detailed. The 70%, 4.9% and 92% figures are for Claude only, as the answer says.
+
+3. **[Results Extractor]**
+
+   > - The prefix cache hit rate in coding agent sessions is about 95.7% overall for Claude and Codex combined, with Claude at 95.8% and Codex at 95.7% (token-weighted) (Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf p.11).
+   >
+   > - The prefix cache hit rate is lower for user-initiated steps compared to tool-result steps: around 84.4% overall (Claude 86.9%, Codex 78.2%) for user-initiated steps versus about 97.5% (Claude 97.9%, Codex 97.2%) for tool-result steps (Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf p.11).
+   >
+   > - Most cache misses occur between the last request's final output and the next user input, primarily due to delays caused by human reading, thinking, and typing. These delays often exceed the prefix cache eviction time, leading to cache eviction and miss (Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf p.1, p.11).
+   >
+   > - An example session illustrated a cache miss at step 28 caused by 10 minutes of human inactivity, which led to a large fresh prefill instead of a cache hit (Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf p.11).
+   >
+   > - User-initiated steps are more likely to miss the cache due to longer idle times (e.g., user thinking time), whereas tool-result steps tend to resume quickly and thus maintain a near-perfect cache hit rate (Characterizing_Coding_Agent_Workloads_for_LLM_Serving.pdf p.11, p.13).
+   >
+   > In summary: The prefix cache hit rate in coding agents is approximately 95.7%, with most misses occurring due to human delays between user requests that cause idle times long enough to evict cached prefixes. User-initiated steps have a notably lower hit rate than tool-result steps because of these longer idle periods.
+
+   **Check:** Correct. The hit rates match the paper, and it explains that most misses come from the user's reading, thinking and typing time.
+
+4. **[Methods Analyst]**
+
+   > The proposed quantization scheme for integer-arithmetic-only inference is based on an affine mapping of integers \( q \) to real numbers \( r \), described mathematically as:
+   >
+   > $$ r = S(q - Z) $$
+   >
+   > where \( S \) (scale) and \( Z \) (zero-point) are constants. This scheme enables efficient implementation of all arithmetic using only integer operations on quantized values, avoiding more costly operations like lookup tables. It quantizes weights and activations as 8-bit integers and bias vectors as 32-bit integers.
+   >
+   > The key points of this scheme include:
+   > - The affine mapping relation \( r = S(q - Z) \) is fundamental.
+   > - The quantization and inference are carried out using integer-only arithmetic on hardware such as mobile CPUs.
+   > - Both quantized inference and floating-point training are designed to maintain a high degree of correspondence.
+   > - The scheme avoids lookup tables for efficiency.
+   > - The authors provide a quantized inference framework optimized for hardware such as Qualcomm Hexagon and an efficient implementation on ARM NEON.
+   > - The training procedure is co-designed with quantized inference to minimize accuracy loss from quantization.
+   >
+   > This scheme focuses on improving the inference speed versus accuracy tradeoff on mobile devices by enabling efficient integer-only computations during inference (paper "Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference" p.1-2).
+
+   **Check:** Correct. It gives the formula, the 8-bit weights and activations, and the 32-bit biases.
+
+5. **[Methods Analyst]**
+
+   > Training with simulated quantization works as follows:
+   >
+   > ### Data
+   > The method can be applied to neural networks trained on datasets like ImageNet (used for ResNets and InceptionV3 in the paper).
+   >
+   > ### Model
+   > The technique involves neural networks where weights and activations are quantized, typically to 8-bit integers, while some parameters like biases remain as 32-bit integers.
+   >
+   > ### Training
+   > - Instead of simply training in floating point and then applying quantization post-training (which can lead to accuracy drops especially in smaller models), simulated quantization integrates the quantization process during training.
+   > - During forward passes, quantization effects are simulated by inserting "fake quantization" operations in the computational graph (e.g., TensorFlow). This means that the network behaves as if it is quantized during forward propagation.
+   > - Backpropagation still operates with floating point weights and biases, which are stored in floating point and updated normally by gradient descent.
+   > - The quantization itself involves rounding/clamping weights and activations to discrete levels: the equation \( q(r; a, b, n) := \left\lfloor \frac{\text{clamp}(r; a,b) - a}{s(a,b,n)} \right\rceil s(a,b,n) + a \), where \(s(a,b,n) = \frac{b - a}{n - 1} \), gives the quantization step for real number \(r\), in range \([a,b]\) with \(n\) levels.
+   > - For weights, ranges \(a\) and \(b\) are typically set to the minimum and maximum weight values per layer or channel, with some tweaks.
+   > - Activation quantization also involves learned ranges, sometimes with chosen nonlinearities like ReLU6 that limit activation range (to [0,6]) aiding quantization.
+   > - This approach simulates quantization during training, leading to minimal accuracy degradation compared to post-training quantization.
+   >
+   > ### Evaluation
+   > - This method has been tested on large models like ResNets and InceptionV3 on ImageNet.
+   > - Results show that training with simulated quantization yields better accurate performance than simple post-training quantization.
+   > - 7-bit quantization during training yielded comparable results to 8-bit quantization.
+   > - Using ReLU6 as activation helps reduce accuracy degradation in quantized models.
+   >
+   > In summary, simulated quantization training involves inserting fake quantization in the forward pass during training, allowing gradients to flow through floating-point weights, which are adjusted to minimize quantization error and accuracy loss. This improves accuracy especially in small models, compared to naive post-training quantization (p.1,4-6,8 of the source document).
+
+   **Check:** Correct. It also gives the quantization formula from the paper.
+
+6. **[Results Extractor]**
+
+   > - Quantized MobileNets using integer-only arithmetic can achieve higher accuracy compared to floating-point MobileNets given the same runtime budget on some Qualcomm cores (e.g., Snapdragon 835 big cores, Snapdragon 821) (Quantization_and_training_of_NN_for_efficient_int_arth_only_ref.pdf p.6).
+   > - On Snapdragon 835 LITTLE cores (used in Google Pixel 2), there's about a 10% accuracy gap in favor of floating-point MobileNets at the latency budget needed for real-time (33ms for 30 fps). This indicates floating-point MobileNets may be more accurate at low latency on this core (same source).
+   > - The study advocates that latency-vs-accuracy tradeoff is a better measure than accuracy alone, as quantized (integer-only) MobileNets improve latency significantly while providing competitive or better accuracy on various hardware micro-architectures (same source).
+   > - Figures 4.1 and 4.2 in the paper show latency vs accuracy tradeoffs on Snapdragon 835 big and Snapdragon 821 cores respectively, demonstrating that integer-only quantized MobileNets provide better or comparable accuracy with lower latency than floating-point MobileNets on these cores (same source).
+   >
+   > In summary, integer-only quantized MobileNets provide a favorable latency-accuracy tradeoff, outperforming or matching floating-point MobileNets in accuracy at the same runtime on some hardware, though the benefit depends on the specific processor micro-architecture (Quantization_and_training_of_NN_for_efficient_int_arth_only_ref.pdf pp.5-6).
+
+   **Check:** Wrong on a key point. It says the 10% gap on the Snapdragon 835 LITTLE cores favors the floating-point models. The paper says the opposite: the quantized models are more accurate there.
+
+7. **[Methods Analyst]**
+
+   > The characterization of agentic AI execution uses the following workloads and hardware systems:
+   >
+   > ### Workloads (Agentic AI Workloads)
+   > Five representative workloads were selected for study, targeting challenging applications:
+   > - Information seeking
+   > - Formal mathematics
+   > - Command-line task execution
+   > - Algorithmic optimization
+   > They differ in agentic flow structure and repetitiveness. For example:
+   > - The "Web-Augmented Agent" workload follows a serial, single-step pipeline for retrieval-augmented question answering.
+   > - Other workloads exhibit diverse computational patterns with either single or multi-step agentic flows and different orchestration types (LLM or host orchestrated).
+   >
+   > ### Hardware Systems
+   > Two CPU-GPU systems were used for characterization and evaluation, with detailed specifications given as:
+   >
+   > | Component    | System 1                          | System 2                         |
+   > |--------------|---------------------------------|---------------------------------|
+   > | CPU          | Intel EMR (2 × 32 cores)         | 72-core NVIDIA Grace CPU         |
+   > | CPU Cores for GPU | 8 cores per GPU               | Not explicitly stated            |
+   > | CPU Memory   | DDR5 512 GB                     | LPDDR5X 480 GB                  |
+   > | GPU          | NVIDIA H200                    | NVIDIA GH200                    |
+   > | GPU Memory   | HBM3e 141 GB                   | HBM3 96 GB                     |
+   >
+   > The setups featured different CPU architectures: an Intel x86 CPU system (Sys 1) and a NVIDIA Grace CPU system (Sys 2) paired with high-end NVIDIA GPUs.
+   >
+   > ### Measurement Scope and Focus
+   > - The study focused on CPU-centric characterization of agentic AI workflows.
+   > - They classified agentic workflows by parallelism degree, use of feedback, and orchestration.
+   > - Measurements included latency profiling, CPU scaling, cross-vendor CPU assessments, and energy profiling, analyzing impacts on CPU demand, throughput, and energy use under concurrency (multiple tasks processed simultaneously).
+   >
+   > ### Summary
+   > The characterization used five representative agentic AI workloads reflecting varied computational patterns and flow structures, executed on two advanced CPU-GPU systems with distinct CPU architectures and high-memory GPUs. This allowed understanding of CPU and GPU resource interplay during agentic AI task execution and how workload concurrency affects throughput and energy efficiency (pdf\Towards_Understanding_and_Analyzing_Agentic_AI.pdf pp.1-2,8,10).
+   >
+   > If detailed workload names beyond the Web-Augmented Agent or precise descriptions of the other four workloads are required, these are not specified in the extracted content.
+
+   **Check:** Incomplete. The hardware is correct, but it names only the Web-Augmented Agent and says the other names are not given. They are the Deep Search, Theorem-Proving, Terminal-Based and Algorithmic Optimization Agents.
+
+8. **[General Synthesizer]**
+
+   > CPU-based tools can significantly contribute to the latency of agentic AI systems. A detailed study characterizing agentic AI workloads found that even when large language model (LLM) inference dominates the end-to-end (E2E) latency—accounting for up to 87% in some cases—CPU-based tool processing can still consume over 70% of the host CPU time. This means tools can be a major bottleneck for CPU resources despite LLM inference dominating overall latency (Towards_Understanding_and_Analyzing_Agentic_AI.pdf p.1, p.3).
+   >
+   > The researchers highlight that CPU tool execution and inference serving both demand CPU cycles. As concurrency scales up, contention for CPU cores can arise because tools and inference share those resources. This contention not only reduces throughput but also increases GPU energy consumption per task, since the GPU may spend time waiting idle for CPU tasks to complete (p.0, p.8). They emphasize the importance of co-optimizing CPU and GPU resources, as CPU contention can limit overall performance and increase latency.
+   >
+   > In summary, CPU-based tool execution can contribute to more than half of the total latency in agentic AI systems, especially under high concurrency where CPU and GPU resources compete. This motivates approaches for CPU-GPU co-optimization to reduce latency and improve throughput in agentic AI systems (p.3, p.8).
+   >
+   > Thus, while GPUs handle the bulk of LLM inference computation, efficient CPU management and tool execution remain critical for minimizing latency and maximizing overall system performance in agentic AI workflows.
+
+   **Check:** Mostly correct. The figures match the paper, but it links the "more than half" result to high concurrency. The paper measured it with one task running at a time.
 
 9. **[General Synthesizer]**
 
-   > The paper "Language Models Do Not Embed Numbers Continuously" (2510.08009v1) provides a detailed analysis of how decimal precision affects numerical embeddings in language models. The key findings relevant to decimal precision are:
+   > A detailed study from "Towards Understanding and Analyzing Agentic AI Execution: A CPU-Centric Perspective" (Raj et al.) investigates the CPU-to-GPU ratio needed to maintain good throughput in agentic AI serving. The key findings include:
    >
-   > 1. Numerical Understanding Degrades with Increasing Decimal Precision:
-   > The study finds that the quality of numerical embeddings degrades significantly as decimal precision increases. This means that embeddings for numbers with many decimal places tend to be less faithful or accurate in representing the underlying scalar values. The implication is that simply rounding numbers to fewer decimal places may actually improve performance in tasks involving numerical reasoning or similarity computations (p.5).
+   > - On a system with 72 CPU cores per GPU (NVIDIA Grace CPU, GH200 GPU), maintaining at least 95% of the peak throughput achievable with all 72 cores requires between 8 and 32 CPU cores per GPU, depending on workload characteristics and concurrency level.
    >
-   > 2. Embeddings Encode More Variation Than Numerical Information:
-   > A fundamental trade-off exists where numerical embeddings capture the numerical content (e.g., magnitude and signs) primarily along the first principal components; however, much of the embedding space encodes extraneous variations unrelated to the actual numerical values. Such noise and artifacts arise from the model's linguistic pretraining and obscure precise numerical representation (p.5-6).
+   > - For single-turn LLM inference, 8 CPU cores per GPU sustain the throughput target across different concurrency levels.
    >
-   > 3. Mixed Signs and Decimal Values Pose Additional Challenges:
-   > Embeddings quality is affected by both the presence of decimal points and the sign of the numbers. Mixed sign decimals and integers are particularly challenging and often degrade the embedding quality, complicating the preservation of ordinal scalar relationships in embeddings (p.1, p.5).
+   > - In workloads involving more complex multitasking and tool use, throughput sensitivity to CPU allocation increases, with 16 cores often meeting targets where 8 cores do not.
    >
-   > 4. Practical Implications:
-   > Because of this sensitivity to decimal precision, applications requiring numerical embeddings for precise numerical tasks may benefit from preprocessing steps like rounding or restricting the decimal precision to reduce embedding noise and variability (p.5-6).
+   > - The study highlights that GPU utilization alone is not a sufficient indicator of CPU allocation adequacy. For example, with 8 cores and high concurrency, GPU utilization can be above 90%, but throughput may still fall short of the target unless CPU cores are increased.
    >
-   > In summary, decimal precision reduces the fidelity of numerical embeddings in language models, introducing noise and complicating continuous numerical representation within high-dimensional embedding spaces. Reducing decimal precision can help enhance embedding quality and downstream numerical reasoning performance.
+   > - Reserving CPU cores specifically for inference serving helps reduce contention but can shift bottlenecks to tool execution and increase GPU energy per task.
    >
-   > This synthesis is based mainly on the comprehensive empirical study and analysis presented in the paper "Language Models Do Not Embed Numbers Continuously" (2510.08009v1).
+   > In summary, a practical CPU allocation range is roughly 8 to 32 cores per GPU to keep good throughput (around 95% of max) for agentic AI serving, depending on workload concurrency and tool integration complexity. This balance also helps optimize energy consumption. This conclusion is drawn primarily from experiments on two representative systems with different CPU–GPU architectures, including an Intel x86 system with 8 cores per GPU and a Grace ARM system with 72 cores per GPU, covering five diverse agentic AI workloads (Raj et al. p.0,1,5,6,7,8).
+   >
+   > This work advocates considering CPU and GPU resource provisioning together as a joint design problem in agentic AI serving.
 
-   **Check:** Correct that quality drops as decimal precision increases, that the sign of the number matters, and that the paper suggests rounding. It gives no figures.
+   **Check:** Correct on the main point: 8 to 32 cores per GPU keep about 95% of the 72-core throughput. It says this comes from both systems, but the 8 to 32 range was measured only on Sys 2 (Grace).
 
 # Any additional comments (optional)
 
-- LangGraph version: seven answers are correct, answer 1 contains one wrong claim, and answer 8 is wrong.
-- Swarm version: seven answers are correct, answer 6 contains one misread point, and answer 8 is wrong.
-- The two versions performed about equally well on these questions. They use the same model, index and specialist instructions.
-- Both versions missed the embedding model names in question 8, although the paper lists them. The passages they retrieved did not lead them to the names.
-- In the LangGraph version, the Router's choices were not always the best fit. Question 7 asks for a finding but went to the Methods Analyst, and question 8 asks about the setup but went to the Results Extractor.
+- LangGraph version: the main point is correct in seven answers (1, 3, 4, 5, 6, 8 and 9), although answer 9 has one wrong detail. Answers 2 and 7 are incomplete, and answer 7 also has a mistake.
+- Swarm version: the main point is correct in seven answers (1, 2, 3, 4, 5, 8 and 9), with small mistakes in 8 and 9. Answer 7 is incomplete, and answer 6 reverses an important result.
+- The two versions performed about equally well. They use the same model, index and specialist instructions. Swarm was better on question 2, and LangGraph was better on question 6.
+- Neither version named all five workloads in question 7, although the paper lists them.
 - Known bugs in `query-langchain.py`:
   - If the Router picks two specialists at once, the API rejects the next request (error 400, "No tool output found for function call"). `run_openrouter.py` avoids this.
   - Line 146 can crash with `KeyError: 'active_agent'`, probably when the Router does not pick a specialist. This was seen with Llama 3.2 3B. Using `result.get('active_agent', 'Router')` should prevent it (not tested).
-- Answers can change between runs. In an earlier test with a slightly different question about ReAct's benchmarks and results, the Swarm version named only two of the four benchmarks.
+- Answers can change between runs, so running the same questions again may give different results.
 
 ## Tracking changes with Git
 
@@ -542,17 +582,17 @@ The simpler design is needed because Llama 3.2 3B did not work properly in the o
 
 | # | LangGraph, GPT-4.1 mini | Swarm, GPT-4.1 mini | Local, Llama 3.2 3B |
 |---|---|---|---|
-| 1 | One wrong claim | Correct | Correct |
-| 2 | Correct | Correct | Partly wrong |
-| 3 | Correct | Correct | One claim too strong |
+| 1 | Correct | Correct | Correct but short |
+| 2 | Incomplete | Correct | Mostly correct |
+| 3 | Correct | Correct | Correct |
 | 4 | Correct | Correct | Incomplete |
-| 5 | Correct | Correct | Incomplete |
-| 6 | Correct | One point misread | Incomplete |
-| 7 | Correct | Correct | Correct but very short |
-| 8 | Wrong | Wrong | Wrong |
-| 9 | Correct | Correct | Mostly correct |
+| 5 | Correct | Correct | Correct |
+| 6 | Correct | Wrong on a key point | Correct |
+| 7 | Incomplete, one mistake | Incomplete | Partly wrong |
+| 8 | Correct | Mostly correct | Does not answer the question |
+| 9 | Correct, one wrong detail | Correct, one wrong detail | Partly wrong |
 
-GPT-4.1 mini was more complete and more accurate overall. The local version also differs in design, so this does not compare the models alone.
+GPT-4.1 mini gave more complete answers overall. Llama 3.2 did well on simple questions, and was right on question 6 where the Swarm version was wrong. It was weakest on the third paper (questions 7 to 9). The local version also differs in design, so this does not compare the models alone.
 
 ## Answers from Llama 3.2 3B
 
@@ -560,73 +600,70 @@ These are the exact answers from the local chatbot to the same nine questions.
 
 1.
 
-   > According to the passage (pdf/2210.03629v3.pdf p.2), ReAct is an idea that augments an agent's action space to include the space of language, allowing it to perform "thoughts" or "reasoning traces" that do not affect the external environment. These thoughts aim to compose useful information by reasoning over the current context and update the context to support future reasoning or acting. In other words, ReAct combines reasoning and acting by allowing the agent to generate verbal reasoning traces and actions in an interleaved manner, enabling dynamic reasoning to create, maintain, and adjust high-level plans for acting, while also interacting with the external environment to incorporate additional information into reasoning.
+   > TraceLab collects data from Claude Code and Codex, two coding agents. The collected data includes token counts, model usage, session information, user messages, and metadata.
 
-   **Check:** Correct.
+   **Check:** Correct but short. It leaves out the size of the data.
 
 2.
 
-   > According to the passage, ReAct is evaluated on the following benchmarks:
+   > According to the passage, tool calls in coding agent workloads have the following characteristics:
    >
-   > 1. ALFWorld (Table 3)
-   > 2. Webshop (Table 4)
-   >
-   > Additionally, ReAct is also compared to other methods on HotpotQA and FEVER, but the passage does not explicitly state that these are separate benchmarks.
+   > * Popularity: The most common tool is command execution for both models, followed by file operations such as Read and Edit. For Claude, the top three tools account for over 80% of calls, while for Codex they account for 95%.
+   > * Latency: Tool call latency varies significantly, with a strong long tail. For example, file operations are mostly short, on the order of milliseconds to seconds, while Agent and AskUserQuestion can take minutes to finish. The average tool-call latency is 16.8s, but latency depends heavily on tool type.
+   > * Latency variation: There is significant variation within each tool type, and tool type alone is insufficient for predicting tool-call latency. The large variation within each tool type suggests using semantic information about the requested operation, together with recent latency history.
 
-   **Check:** Partly wrong. The paper names four benchmarks: HotpotQA, FEVER, ALFWorld and WebShop.
+   **Check:** Mostly correct. The popularity figures and the average latency match the paper. It does not say that the few calls longer than 1 minute take most of the total time.
 
 3.
 
-   > According to the passage (pdf/2210.03629v3.pdf p.5), ReAct has a lower false positive rate for hallucination compared to chain-of-thought (CoT), with 6% vs. 14% respectively. Additionally, hallucination is a major failure mode for CoT, making up 56% of its failures, whereas ReAct does not suffer from hallucination (0%).
+   > According to the passage (pdf\Characterizing_Coding_Agent_Workloads_for_LLM _Serving.pdf p.11), the prefix cache hit rate is consistently high overall, with both Claude and Codex serving about 96% of prompt tokens from the prefix cache.
+   >
+   > Most cache misses occur due to long gaps in human inactivity, causing a large fresh prefill. Specifically, at step 28, a cache miss occurs due to 10 minutes of human inactivity, causing a large fresh prefill.
 
-   **Check:** The numbers are correct, but "does not suffer from hallucination" is too strong. The 0% covers only ReAct's failed answers; 6% of its successful answers still had hallucinated reasoning or facts. The figures come from a hand-labelled sample of 200 HotpotQA examples.
+   **Check:** Correct. It rounds 95.7% to 96%.
 
 4.
 
-   > The AI Scientist-v2 is an improved version of The AI Scientist-v1, which was a system that generated a complete scientific manuscript. The main differences between The AI Scientist-v1 and The AI Scientist-v2 are:
-   >
-   > * The AI Scientist-v2 adopts a more open-ended approach to research idea generation, allowing it to engage in more open-ended thinking about potential research directions, hypotheses, and experimental designs.
-   > * The AI Scientist-v2 incorporates VLMs (Vision-Language Models) at two phases of the research workflow, providing immediate feedback on generated figures and ensuring the quality of visualizations.
-   > * The AI Scientist-v2 introduces a structured agentic tree search and enhanced autonomy, allowing it to generate a single paper in a shorter time frame (usually several hours to 15 hours).
-   > * The AI Scientist-v2 can perform the entire process autonomously, including hypothesis refinement, code generation, execution, analysis, visualization, and writing, without human editing.
-   >
-   > Overall, The AI Scientist-v2 is an improved version of The AI Scientist-v1, with enhanced autonomy, open-ended research idea generation, and improved visualization capabilities.
+   > The quantization scheme proposed for integer-arithmetic-only inference is described in Equation (1) as: r = S(q − Z), where r is the real value, q is the quantized value, S and Z are constants, and r is the real value.
 
-   **Check:** Incomplete. It misses a main difference: v2 no longer relies on human-written code templates, which v1 needed for each new topic. The 15-hour figure is the paper's own maximum run time, but the paper does not say this is faster than v1.
+   **Check:** Incomplete. The formula is correct, but it does not mention the 8-bit weights and activations or the 32-bit biases.
 
 5.
 
-   > According to the passage (pdf/2504.08066v1.pdf p.4), The AI Scientist-v2 uses agentic tree search in its experiments through an Experiment Progress Manager agent that coordinates four clearly defined stages of scientific experimentation:
-   >
-   > 1. Stage 1: Preliminary Investigation
-   > 2. Stage 2: Hyperparameter Tuning
-   > 3. Stage 3: Research Agenda Execution
-   > 4. Stage 4: Ablation Studies
-   >
-   > At each iteration, the system selects several nodes from the existing tree to expand in parallel.
+   > Training with simulated quantization works by simulating the effects of quantization in the forward pass of training, while still performing backpropagation as usual. This is done by inserting fake quantization TensorFlow operations into the training graph, and by storing all weights and biases in floating-point arithmetic, allowing them to be easily nudged by small amounts. The goal is to mimic the behavior of quantized inference, without actually quantizing the weights during training.
 
-   **Check:** The four stages are correct, but the search itself is barely explained. Each node is an experiment script with its results. Nodes that fail to run, or whose plots fail the vision-model review, are marked buggy and can be debugged; working nodes are refined further.
+   **Check:** Correct.
 
 6.
 
-   > According to passage [pdf/2504.08066v1.pdf p.8], when AI Scientist-v2 manuscripts were submitted to an ICLR workshop, the organizers and ICLR leadership arranged that any accepted AI-generated manuscripts would be withdrawn after the review process.
+   > According to the passage (pdf\Quantization_and_training_of NN_for_efficient_int_arth_only_ref_ref.pdf p.6), integer-only quantized MobileNets achieve higher accuracies than floating-point MobileNets given the same run-time, with a substantial accuracy gap (∼ 10%) for Snapdragon 835 LITTLE cores at a latency of 33ms.
 
-   **Check:** Incomplete. Three manuscripts were submitted. One scored 6.33 out of 10 on average, above the workshop's acceptance threshold; the other two were not accepted. The withdrawal was agreed before submission.
+   **Check:** Correct. The file name in the citation is slightly wrong.
 
 7.
 
-   > No, according to the passage (pdf/2510.08009v1.pdf p.0), language models do not embed numbers continuously.
+   > According to the passages, the following workloads and hardware systems are used to characterize agentic AI execution:
+   >
+   > * Five representative agentic AI workloads:
+   >   1. Information seeking
+   >   2. Formal mathematics
+   >   3. Command-line task execution
+   >   4. Algorithmic optimization
+   >   5. The Web-Augmented Agent (a serial, single-step pipeline for retrieval-augmented question answer components)
+   > * Two hardware systems:
+   >   1. Sys 1: Intel x86 with DDR5 512 GB memory and NVIDIA H200 GPU
+   >   2. Sys 2: 72-core NVIDIA Grace with LPDDR5X 480 GB memory and NVIDIA GH200 GPU
 
-   **Check:** Correct but very short. The paper finds that numbers can be reconstructed well from the embeddings (R² ≥ 0.95), but the principal components explain only a small share of the variation, so the space is noisy and not continuous.
+   **Check:** Partly wrong. The hardware is correct, but the list mixes four application areas with one workload name. It does not name the other four agents.
 
 8.
 
-   > The passage does not explicitly state which embedding models are tested for numerical embeddings. However, it does mention that the study considers "many areas where embedding models are used, in-particular where high numerical precision, large magnitudes or mixed-sign values are common." (Introduction p.5)
+   > According to the passage (pdf\Towards_Understanding_and_Analyzing_Agentic_AI.pdf p.0), even when LLM inference accounts for 87% of Deep Search latency, tools can consume over 70% of host CPU time, compared with just 27% for vLLM serving.
 
-   **Check:** Wrong: the paper does say. It tests Google's gemini-embedding-001, OpenAI's text-embedding-3 models and text-embedding-ada-002, and the Voyage AI 3.5 series (default, lite and large). The search did not give the model a clear enough passage.
+   **Check:** Does not answer the question. The figures are about CPU time, not latency. The paper says tools can take more than half of the end-to-end latency.
 
 9.
 
-   > According to the passage (pdf/2510.08009v1.pdf p.4), as the precision (b) increases, most models maintain a correlation (corr(X, X′)≥0.95) indicating that the original samples can be well-constructed from the embedding space even at very high precisions. However, introducing mixed-sign decimals degrades performance for all models, most notably for condensed models. OpenAI models, in particular, degrade in performance far more with decimal precision when negative decimals are included.
+   > According to the passage (pdf\Towards_Understanding_and_Analyzing_Agentic_AI.pdf p.6), at least 8 CPU cores per GPU are enough to keep good throughput in agentic AI serving, as shown in Figure 6(d,e), where the Theorem-Proving Agent meets the throughput target at just 62% GPU utilization with 8 cores.
 
-   **Check:** Mostly correct: the details about mixed-sign decimals and OpenAI models match the paper. It plays down the main point, which is that performance gets worse for all models as decimal precision increases.
+   **Check:** Partly wrong. 8 cores are enough only for some workloads. Across all five workloads the paper gives 8 to 32 cores per GPU.
